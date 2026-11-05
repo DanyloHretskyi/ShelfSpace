@@ -1,0 +1,274 @@
+import assert from 'node:assert/strict'
+import { webcrypto } from 'node:crypto'
+import test from 'node:test'
+import { InMemoryMockApi } from '../src/services/mock/mockApi'
+import { HttpShelfSpaceApi } from '../src/services/http/httpApi'
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../src/services/catalog'
+import { CATEGORIES } from '../src/services/catalog'
+import { validateImage } from '../src/ui/ImagePicker/imageValidation'
+if (!globalThis.crypto)
+  Object.defineProperty(globalThis, 'crypto', { value: webcrypto })
+const payload = {
+  shelfId: 'books',
+  name: 'New book',
+  description: 'Found in Lviv.',
+  category: 'Books & Comics',
+  tags: ['new'],
+  imageUrl: '/images/books.svg',
+}
+async function signedIn() {
+  const api = new InMemoryMockApi()
+  await api.login(DEMO_EMAIL, DEMO_PASSWORD)
+  return api
+}
+test('wrong credentials leave the session unauthenticated; login and logout work', async () => {
+  const api = new InMemoryMockApi()
+  await assert.rejects(api.login(DEMO_EMAIL, 'wrong'), /Authorization/)
+  assert.equal((await api.getSession()).userId, null)
+  assert.equal(
+    (await api.login(DEMO_EMAIL.toUpperCase(), DEMO_PASSWORD)).userId,
+    'olena',
+  )
+  await api.logout()
+  assert.equal((await api.getSession()).userId, null)
+  await assert.rejects(api.createItem(payload), /Log in/)
+})
+test('invalid and unauthorized items are rejected without modifying a shelf; valid items appear', async () => {
+  const api = await signedIn()
+  const before = (await api.getItems('books')).length
+  await assert.rejects(api.createItem({ ...payload, name: ' ' }), /required/)
+  await assert.rejects(api.createItem({ ...payload, shelfId: 'jazz' }), /own/)
+  await assert.rejects(
+    api.createItem({ ...payload, shelfId: 'unknown' }),
+    /own/,
+  )
+  assert.equal((await api.getItems('books')).length, before)
+  const item = await api.createItem(payload)
+  assert.equal(item.ownerId, 'olena')
+  assert.equal((await api.getItems('books')).length, before + 1)
+  assert.equal((await api.getItem(item.id))?.name, payload.name)
+  assert.equal((await new InMemoryMockApi().getItems('books')).length, before)
+})
+test('registration creates a usable shelf, validates credentials, and rejects duplicate email', async () => {
+  const api = new InMemoryMockApi()
+  await assert.rejects(api.register('', 'broken', 'short'))
+  const session = await api.register(
+    'New collector',
+    'new@example.com',
+    'password123',
+  )
+  assert.equal((await api.getShelves(session.userId!)).length, 1)
+  await assert.rejects(
+    api.register('Another', 'NEW@example.com', 'password123'),
+    /registered/,
+  )
+  const shelf = (await api.getShelves(session.userId!))[0]
+  await api.createItem({ ...payload, shelfId: shelf.id })
+  await api.updateProfile({
+    name: 'New name',
+    avatarUrl: '',
+    bio: 'Collecting',
+    interests: ['Books & Comics'],
+  })
+  assert.equal((await api.getUser(session.userId!))?.name, 'New name')
+})
+test('saved items, follow counts, reactions, and comments toggle correctly and are user scoped', async () => {
+  const api = await signedIn()
+  assert.equal(await api.toggleSaved('hobbit'), true)
+  assert.ok((await api.getSaved()).some((i) => i.id === 'hobbit'))
+  assert.equal(await api.toggleSaved('hobbit'), false)
+  const before = (await api.getUser('marko'))!.followerCount
+  assert.equal(await api.toggleFollow('marko'), true)
+  assert.equal(await api.isFollowing('marko'), true)
+  assert.equal((await api.getUser('marko'))!.followerCount, before + 1)
+  assert.equal(await api.toggleFollow('marko'), false)
+  assert.equal((await api.getUser('marko'))!.followerCount, before)
+  await assert.rejects(api.toggleFollow('olena'))
+  await api.toggleReaction('coltrane')
+  assert.equal((await api.getSocialState('coltrane')).reactionCount, 1)
+  await api.toggleReaction('coltrane')
+  assert.equal((await api.getSocialState('coltrane')).reactionCount, 0)
+  await assert.rejects(api.addComment('coltrane', ' '))
+  const comment = await api.addComment('coltrane', 'Wonderful!')
+  assert.equal(comment.authorId, 'olena')
+  assert.ok(
+    (await api.getComments('coltrane')).some((c) => c.id === comment.id),
+  )
+  await api.register('New user', 'other@example.com', 'password123')
+  assert.deepEqual(await api.getSaved(), [])
+})
+test('search combines keyword, category, and tag; read results cannot mutate seed data', async () => {
+  const api = await signedIn()
+  assert.deepEqual(
+    (
+      await api.search({
+        keyword: 'Coltrane',
+        category: 'Memorabilia',
+        tag: 'jazz',
+      })
+    ).items.map((i) => i.id),
+    ['coltrane'],
+  )
+  assert.equal(
+    (await api.search({ keyword: 'no-such-object' })).items.length,
+    0,
+  )
+  assert.equal(await api.getItem('missing'), undefined)
+  assert.equal(await api.getShelf('missing'), undefined)
+  const user = (await api.getUser('olena'))!
+  user.name = 'Changed externally'
+  assert.notEqual((await api.getUser('olena'))!.name, user.name)
+})
+test('future HTTP adapter encodes routes, sends JSON, handles no-content and failure responses', async () => {
+  const original = globalThis.fetch
+  const calls: { url: string; init?: RequestInit }[] = []
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), init })
+    return new Response(JSON.stringify({ userId: 'olena' }), { status: 200 })
+  }
+  try {
+    const api = new HttpShelfSpaceApi('/api')
+    await api.login('demo', 'password')
+    assert.equal(calls[0].url, '/api/auth/login')
+    assert.equal(calls[0].init?.credentials, 'include')
+    assert.deepEqual(JSON.parse(calls[0].init?.body as string), {
+      email: 'demo',
+      password: 'password',
+    })
+    await api.getShelf('a/b')
+    assert.equal(calls[1].url, '/api/shelves/a%2Fb')
+    globalThis.fetch = async () => new Response(null, { status: 204 })
+    await api.logout()
+    globalThis.fetch = async () => new Response(null, { status: 500 })
+    await assert.rejects(api.getItems(), /500/)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('custom shelves and positions are owned, validated, reusable, and scoped to their shelf', async () => {
+  const api = await signedIn()
+  const shelf = await api.createShelf({
+    title: '  Favorites  ',
+    description: 'Special finds',
+  })
+  assert.equal(shelf.title, 'Favorites')
+  assert.equal(shelf.ownerId, 'olena')
+  assert.deepEqual(await api.getPositions(shelf.id), [])
+  await assert.rejects(
+    api.createShelf({ title: 'favorites', description: '' }),
+    /already/,
+  )
+  await assert.rejects(api.createShelf({ title: ' ', description: '' }))
+  await assert.rejects(api.createPosition('jazz', { code: 'B1' }), /own/)
+  const position = await api.createPosition(shelf.id, {
+    code: 'B1',
+    label: 'Top left',
+  })
+  await assert.rejects(api.createPosition(shelf.id, { code: 'b1' }), /already/)
+  const item = await api.createItem({
+    ...payload,
+    shelfId: shelf.id,
+    positionId: position.id,
+  })
+  assert.equal(item.positionId, position.id)
+  await assert.rejects(
+    api.createItem({ ...payload, positionId: position.id }),
+    /selected shelf/,
+  )
+  assert.equal((await api.getPositions(shelf.id)).length, 1)
+  assert.equal(
+    (await api.getShelves('olena')).some((s) => s.id === shelf.id),
+    true,
+  )
+})
+test('custom categories appear in the catalog and work in item creation, editing, and search', async () => {
+  const api = await signedIn()
+  assert.deepEqual(await api.getCategories(), CATEGORIES)
+  const category = await api.createCategory('  Fountain pens  ')
+  assert.equal(category, 'Fountain pens')
+  await assert.rejects(api.createCategory('fountain pens'), /already/)
+  await assert.rejects(api.createCategory(' '))
+  const item = await api.createItem({ ...payload, category })
+  assert.ok(
+    (await api.search({ category })).items.some((i) => i.id === item.id),
+  )
+  await api.updateItem(item.id, { ...payload, category, name: 'Favorite pen' })
+  assert.equal((await api.getItem(item.id))?.name, 'Favorite pen')
+  await assert.rejects(
+    api.createItem({ ...payload, category: 'Not in catalog' }),
+    /category/,
+  )
+  await api.logout()
+  await assert.rejects(api.createCategory('Private'))
+  assert.equal(
+    (await new InMemoryMockApi().getCategories()).includes(category),
+    false,
+  )
+})
+test('item order can move both ways, respects boundaries, and stays valid when moving shelves', async () => {
+  const api = await signedIn()
+  const item = await api.createItem(payload)
+  assert.deepEqual(
+    (await api.getItems('books')).map((i) => i.id),
+    ['hobbit', 'forest', item.id],
+  )
+  await api.moveItem(item.id, 'up')
+  await api.moveItem(item.id, 'up')
+  await api.moveItem(item.id, 'up')
+  assert.equal((await api.getItems('books'))[0].id, item.id)
+  await api.moveItem(item.id, 'down')
+  assert.equal((await api.getItems('books'))[1].id, item.id)
+  await assert.rejects(api.moveItem('coltrane', 'up'), /own/)
+  await assert.rejects(api.updateItem('coltrane', payload), /own/)
+  const position = (await api.getPositions('vinyl'))[0]
+  await api.updateItem(item.id, {
+    ...payload,
+    shelfId: 'vinyl',
+    positionId: position.id,
+  })
+  assert.equal((await api.getItem(item.id))?.shelfId, 'vinyl')
+  assert.deepEqual(
+    (await api.getItems('books')).map((i) => i.order),
+    [0, 1],
+  )
+  assert.deepEqual(
+    (await api.getItems('vinyl')).map((i) => i.order),
+    [0, 1],
+  )
+})
+test('images require one valid source; avatars can be empty or use upload or URL', () => {
+  assert.match(validateImage(''), /Upload/)
+  assert.equal(validateImage('', false), '')
+  assert.equal(validateImage('https://example.com/image.jpg'), '')
+  assert.equal(validateImage('/images/books.svg'), '')
+  assert.equal(validateImage('data:image/png;base64,AAAA'), '')
+  assert.match(validateImage('javascript:alert(1)'), /valid/)
+  assert.match(validateImage('https://'), /valid/)
+  assert.match(validateImage('not a url'), /valid/)
+})
+
+test('profile avatar upload and URL values survive saving until the mock is reset', async () => {
+  const api = await signedIn()
+  const profile = {
+    name: 'Viktor Shchur',
+    bio: 'A focused collection.',
+    interests: ['Books'],
+  }
+  const uploaded = 'data:image/png;base64,AAAA'
+  await api.updateProfile({ ...profile, avatarUrl: uploaded })
+  assert.equal((await api.getUser('olena'))?.avatarUrl, uploaded)
+  await api.updateProfile({
+    ...profile,
+    avatarUrl: 'https://example.com/avatar.png',
+  })
+  assert.equal(
+    (await api.getUser('olena'))?.avatarUrl,
+    'https://example.com/avatar.png',
+  )
+  await api.updateProfile({ ...profile, avatarUrl: '' })
+  assert.equal((await api.getUser('olena'))?.avatarUrl, '')
+  await assert.rejects(
+    api.updateProfile({ ...profile, name: ' ', avatarUrl: '' }),
+  )
+})

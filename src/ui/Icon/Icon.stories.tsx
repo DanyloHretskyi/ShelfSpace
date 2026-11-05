@@ -1,0 +1,21 @@
+import type { Meta, StoryObj } from '@storybook/react'
+import { Icon } from './Icon'
+const meta = {
+  title: 'UI/Icon',
+  component: Icon,
+  tags: ['autodocs'],
+  args: { name: 'bookmark' },
+  parameters: {
+    docs: {
+      description: {
+        component:
+          'Decorative SVG. The enclosing button or link must provide an accessible label and tooltip.',
+      },
+    },
+  },
+} satisfies Meta<typeof Icon>
+export default meta
+type Story = StoryObj<typeof meta>
+export const Bookmark: Story = {}
+export const Logout: Story = { args: { name: 'logout' } }
+export const Search: Story = { args: { name: 'search' } }

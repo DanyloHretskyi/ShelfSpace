@@ -1,0 +1,66 @@
+import type {
+  Comment,
+  Item,
+  Session,
+  Shelf,
+  ShelfPosition,
+  User,
+} from '../domain/types'
+
+export type CreateItemInput = Omit<
+  Item,
+  'id' | 'ownerId' | 'createdAt' | 'order'
+>
+export type CreateShelfInput = Pick<Shelf, 'title' | 'description'>
+export type CreatePositionInput = Pick<ShelfPosition, 'code' | 'label'>
+export type ProfileInput = Pick<
+  User,
+  'name' | 'avatarUrl' | 'bio' | 'interests'
+>
+export interface SearchQuery {
+  keyword?: string
+  category?: string
+  tag?: string
+}
+export interface SearchResults {
+  items: Item[]
+  shelves: Shelf[]
+  users: User[]
+}
+export interface SocialState {
+  saved: boolean
+  reacted: boolean
+  reactionCount: number
+}
+export interface ShelfSpaceApi {
+  login(email: string, password: string): Promise<Session>
+  register(name: string, email: string, password: string): Promise<Session>
+  logout(): Promise<void>
+  getSession(): Promise<Session>
+  getUser(id: string): Promise<User | undefined>
+  updateProfile(input: ProfileInput): Promise<User>
+  getShelves(ownerId?: string): Promise<Shelf[]>
+  getShelf(id: string): Promise<Shelf | undefined>
+  createShelf(input: CreateShelfInput): Promise<Shelf>
+  getPositions(shelfId: string): Promise<ShelfPosition[]>
+  createPosition(
+    shelfId: string,
+    input: CreatePositionInput,
+  ): Promise<ShelfPosition>
+  getCategories(): Promise<string[]>
+  createCategory(name: string): Promise<string>
+  getItems(shelfId?: string): Promise<Item[]>
+  getItem(id: string): Promise<Item | undefined>
+  createItem(input: CreateItemInput): Promise<Item>
+  updateItem(id: string, input: CreateItemInput): Promise<Item>
+  moveItem(id: string, direction: 'up' | 'down'): Promise<void>
+  search(query: SearchQuery): Promise<SearchResults>
+  getSaved(): Promise<Item[]>
+  getSocialState(itemId: string): Promise<SocialState>
+  isFollowing(userId: string): Promise<boolean>
+  toggleSaved(itemId: string): Promise<boolean>
+  toggleFollow(userId: string): Promise<boolean>
+  toggleReaction(itemId: string): Promise<boolean>
+  getComments(itemId: string): Promise<Comment[]>
+  addComment(itemId: string, text: string): Promise<Comment>
+}
