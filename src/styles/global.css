@@ -268,6 +268,9 @@ p {
   margin: 0;
   font-weight: 600;
 }
+.profile-page {
+  gap: var(--space-3);
+}
 .profile-social-stats {
   display: flex;
   align-items: center;
@@ -283,13 +286,6 @@ p {
 .profile-social-stats > .button[aria-expanded='true'] {
   text-decoration: underline;
 }
-.profile-connections {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  gap: var(--space-3);
-}
-.profile-connections .collector-card,
 .collector-results .collector-card {
   padding: var(--space-3);
 }
@@ -429,9 +425,47 @@ p {
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
-.confirmation-dialog::backdrop {
+.confirmation-dialog::backdrop,
+.profile-connections-dialog::backdrop {
   background: var(--color-image-overlay);
   opacity: 0.75;
+}
+.profile-connections-dialog {
+  inline-size: min(25rem, calc(100% - var(--space-6)));
+  max-block-size: min(32rem, calc(100dvh - var(--space-6)));
+  padding: var(--space-4);
+  color: var(--color-text);
+  overflow: hidden;
+}
+.profile-connections-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.profile-connections-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.profile-connections {
+  min-block-size: 0;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.profile-connections > li + li {
+  border-block-start: var(--border-width) solid var(--color-border);
+}
+.profile-connections .collector-card {
+  padding: var(--space-1);
+  border: 0;
+}
+.profile-connections .avatar {
+  flex: none;
 }
 .comment {
   padding: 16px 0;

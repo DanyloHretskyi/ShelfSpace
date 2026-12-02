@@ -7,7 +7,8 @@ import { useProfileView } from '../../app/useProfileView'
 import type { Item } from '../../domain/types'
 import { ButtonLink, ConfirmationDialog, ProfileHeader, Text } from '../../ui'
 import { DeleteItemDialog } from '../DeleteItemDialog'
-import { ProfileCollection, ProfileConnections, ProfileSocialStats } from '../ProfileCollection'
+import { ProfileCollection } from '../ProfileCollection'
+import { ProfileSocialStats } from '../ProfileSocialStats'
 import { LoadBoundary } from '../shared'
 import { ShelfCreate } from '../ShelfCreate'
 import { useProfileContent } from '../useProfileContent'
@@ -18,7 +19,6 @@ export function ProfilePage() {
   const navigate = useNavigate()
   const [deleteTarget, setDeleteTarget] = useState<Item>()
   const itemsTabButton = useRef<HTMLButtonElement>(null)
-  const followingButton = useRef<HTMLButtonElement>(null)
   const { view, setView } = useProfileView(true)
   const { contentView, connectionView, toggleConnections } = useProfileContent(view, setView)
 
@@ -51,18 +51,22 @@ export function ProfilePage() {
   return (
     <LoadBoundary state={state}>
       {(data) => (
-        <div className="stack">
+        <div className="stack profile-page">
           <ProfileHeader
             user={{ ...profile, followerCount: data.followers.length }}
             shelfCount={data.shelves.length}
             itemCount={data.items.length}
             stats={
               <ProfileSocialStats
-                followerCount={data.followers.length}
-                followingCount={data.following.length}
+                followers={data.followers}
+                following={data.following}
                 view={connectionView}
                 onToggle={toggleConnections}
-                followingButtonRef={followingButton}
+                viewerId={profile.id}
+                isOwnProfile
+                followForCollector={(collector, onUnfollowed) =>
+                  getFollowAction(collector, data.followedIds.has(collector.id), onUnfollowed)
+                }
               />
             }
             action={
@@ -71,24 +75,6 @@ export function ProfilePage() {
               </ButtonLink>
             }
           />
-          {connectionView && (
-            <div className="panel">
-              <ProfileConnections
-                collectors={data[connectionView]}
-                view={connectionView}
-                viewerId={profile.id}
-                isOwnProfile
-                followForCollector={(collector, onUnfollowed) =>
-                  getFollowAction(collector, data.followedIds.has(collector.id), onUnfollowed)
-                }
-                onUnfollow={
-                  connectionView === 'following'
-                    ? () => followingButton.current?.focus()
-                    : undefined
-                }
-              />
-            </div>
-          )}
           <ProfileCollection
             profile={profile}
             viewerId={profile.id}

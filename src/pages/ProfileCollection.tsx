@@ -2,12 +2,10 @@ import type { ReactNode, Ref } from 'react'
 import { useApi } from '../app/providers/contexts'
 import { useLoad } from '../app/useLoad'
 import type { Item, Shelf, User } from '../domain/types'
-import type { CollectorSummary } from '../services/types'
-import { Button, ButtonLink, CollectorCard, EmptyState, Text } from '../ui'
-import type { CollectorFollowAction } from '../ui/CollectorCard/CollectorCard'
+import { Button, ButtonLink, EmptyState, Text } from '../ui'
 import type { ItemCardActions } from '../ui/ItemCard/ItemCard'
 import { ItemsGrid, LoadBoundary, ShelvesGrid } from './shared'
-import type { ProfileConnectionView, ProfileContentView } from './useProfileContent'
+import type { ProfileContentView } from './useProfileContent'
 
 const sectionTitles: Record<ProfileContentView, string> = {
   shelves: 'Your shelves',
@@ -162,98 +160,5 @@ function ProfileItems({
         />
       )}
     </LoadBoundary>
-  )
-}
-
-export function ProfileSocialStats({
-  followerCount,
-  followingCount,
-  view,
-  onToggle,
-  followingButtonRef,
-}: {
-  followerCount: number
-  followingCount: number
-  view: ProfileConnectionView | null
-  onToggle: (view: ProfileConnectionView) => void
-  followingButtonRef?: Ref<HTMLButtonElement>
-}) {
-  return (
-    <div className="profile-social-stats">
-      <Button
-        variant="ghost"
-        aria-expanded={view === 'followers'}
-        onClick={() => onToggle('followers')}
-      >
-        {followerCount} {followerCount === 1 ? 'follower' : 'followers'}
-      </Button>
-      <span aria-hidden="true">·</span>
-      <Button
-        ref={followingButtonRef}
-        variant="ghost"
-        aria-expanded={view === 'following'}
-        onClick={() => onToggle('following')}
-      >
-        {followingCount} following
-      </Button>
-    </div>
-  )
-}
-
-export function ProfileConnections({
-  collectors,
-  view,
-  viewerId,
-  isOwnProfile,
-  followForCollector,
-  onUnfollow,
-}: {
-  collectors: CollectorSummary[]
-  view: ProfileConnectionView
-  viewerId: string
-  isOwnProfile: boolean
-  followForCollector: (
-    collector: CollectorSummary,
-    onUnfollowed?: () => void,
-  ) => CollectorFollowAction | undefined
-  onUnfollow?: () => void
-}) {
-  if (!collectors.length)
-    return (
-      <EmptyState
-        variant="compact"
-        title={
-          view === 'followers' ? 'No followers yet' : 'Not following anyone yet'
-        }
-        action={
-          isOwnProfile && view === 'following' && (
-            <ButtonLink to="/explore" variant="secondary">
-              Find collectors
-            </ButtonLink>
-          )
-        }
-      />
-    )
-
-  return (
-    <ul
-      className="grid profile-connections"
-      role="list"
-      aria-label={view === 'followers' ? 'Followers' : 'Following'}
-    >
-      {collectors.map((collector) => {
-        const { id, name, avatarUrl } = collector
-        return (
-          <li key={id}>
-            <CollectorCard
-              name={name}
-              avatarUrl={avatarUrl}
-              to={id === viewerId ? '/profile' : `/users/${encodeURIComponent(id)}`}
-              follow={followForCollector(collector, onUnfollow)}
-            />
-          </li>
-        )
-      })}
-    </ul>
   )
 }

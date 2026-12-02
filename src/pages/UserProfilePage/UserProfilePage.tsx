@@ -4,7 +4,8 @@ import { useFollowCollector } from '../../app/useFollowCollector'
 import { useLoad } from '../../app/useLoad'
 import { useProfileView } from '../../app/useProfileView'
 import { Button, ConfirmationDialog, ProfileHeader } from '../../ui'
-import { ProfileCollection, ProfileConnections, ProfileSocialStats } from '../ProfileCollection'
+import { ProfileCollection } from '../ProfileCollection'
+import { ProfileSocialStats } from '../ProfileSocialStats'
 import { LoadBoundary, NotFound } from '../shared'
 import { useProfileContent } from '../useProfileContent'
 export function UserProfilePage() {
@@ -44,17 +45,21 @@ export function UserProfilePage() {
         const { user, shelves, items, followers, following, followedIds } = data
         const follow = getFollowAction(user, followedIds.has(user.id))
         return (
-          <div className="stack">
+          <div className="stack profile-page">
             <ProfileHeader
               user={{ ...user, followerCount: followers.length }}
               shelfCount={shelves.length}
               itemCount={items.length}
               stats={
                 <ProfileSocialStats
-                  followerCount={followers.length}
-                  followingCount={following.length}
+                  followers={followers}
+                  following={following}
                   view={connectionView}
                   onToggle={toggleConnections}
+                  viewerId={me!.id}
+                  followForCollector={(collector) =>
+                    getFollowAction(collector, followedIds.has(collector.id))
+                  }
                 />
               }
               action={
@@ -72,19 +77,6 @@ export function UserProfilePage() {
               }
             />
             {unfollowConfirmation && <ConfirmationDialog {...unfollowConfirmation} />}
-            {connectionView && (
-              <div className="panel">
-                <ProfileConnections
-                  collectors={data[connectionView]}
-                  view={connectionView}
-                  viewerId={me!.id}
-                  isOwnProfile={false}
-                  followForCollector={(collector) =>
-                    getFollowAction(collector, followedIds.has(collector.id))
-                  }
-                />
-              </div>
-            )}
             <ProfileCollection
               profile={user}
               viewerId={me!.id}

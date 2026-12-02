@@ -33,6 +33,14 @@ test('Storybook catalog renders and its interaction checks pass in a DOM', async
     configurable: true,
     value: true,
   })
+  Object.defineProperties(dom.window.HTMLDialogElement.prototype, {
+    showModal: {
+      value(this: HTMLDialogElement) { this.setAttribute('open', '') },
+    },
+    close: {
+      value(this: HTMLDialogElement) { this.removeAttribute('open') },
+    },
+  })
   const { createRoot } = await import('react-dom/client')
   const { MemoryRouter } = await import('react-router-dom')
   const { composeStories, setProjectAnnotations } = await import(
