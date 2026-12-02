@@ -292,6 +292,9 @@ p {
 .collector-results {
   gap: var(--space-3);
 }
+.search-results-more {
+  align-self: center;
+}
 .profile-collection-tabs {
   display: grid;
   grid-auto-flow: column;

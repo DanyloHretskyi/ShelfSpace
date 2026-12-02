@@ -197,6 +197,24 @@ test('only the item owner can delete it and the shelf order stays contiguous', a
   assert.deepEqual(await api.getSaved(), [])
   assert.ok(await api.getItem('coltrane'))
 })
+test('demo data fills every search group and both profile connection lists', async () => {
+  const api = await signedIn()
+  const { items, shelves, users } = await api.search({})
+  assert.deepEqual([items.length, shelves.length, users.length], [25, 20, 18])
+
+  const owners = new Set(users.map(({ id }) => id))
+  const shelfOwners = new Map(shelves.map(({ id, ownerId }) => [id, ownerId]))
+  for (const shelf of shelves) assert.ok(owners.has(shelf.ownerId))
+  for (const item of items) assert.equal(shelfOwners.get(item.shelfId), item.ownerId)
+
+  const followers = new Set((await api.getFollowers('olena')).map(({ id }) => id))
+  const following = new Set((await api.getFollowing('olena')).map(({ id }) => id))
+  assert.deepEqual([followers.size, following.size], [14, 14])
+  assert.ok([...followers].some((id) => following.has(id)))
+  assert.ok([...followers].some((id) => !following.has(id)))
+  assert.ok([...following].some((id) => !followers.has(id)))
+})
+
 test('search combines keyword, category, and tag; read results cannot mutate seed data', async () => {
   const api = await signedIn()
   assert.deepEqual(

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useApi, useSession, useToast } from '../../app/providers/contexts'
 import { useFollowCollector } from '../../app/useFollowCollector'
@@ -16,6 +16,9 @@ import {
   ResultGroup,
 } from '../../ui'
 import { ItemsGrid, LoadBoundary, PageHeading, ShelvesGrid } from '../shared'
+
+const RESULT_BATCH_SIZE = 8
+
 export function ExplorePage() {
   const api = useApi()
   const { user } = useSession()
@@ -137,10 +140,14 @@ export function ExplorePage() {
               />
             ) : (
               <div className="stack">
-                <ResultGroup title="Items" count={items.length}>
-                  {items.length ? (
+                <SearchResultGroup
+                  title="Items"
+                  results={items}
+                  emptyMessage="No items match this search."
+                >
+                  {(visibleItems) => (
                     <ItemsGrid
-                      items={items}
+                      items={visibleItems}
                       users={owners}
                       detailsForItem={(item) => ({
                         counts: itemActivity[item.id],
@@ -152,21 +159,25 @@ export function ExplorePage() {
                         },
                       })}
                     />
-                  ) : (
-                    <Text muted>No items match this search.</Text>
                   )}
-                </ResultGroup>
-                <ResultGroup title="Shelves" count={shelves.length}>
-                  {shelves.length ? (
-                    <ShelvesGrid shelves={shelves} items={allItems} />
-                  ) : (
-                    <Text muted>No shelves match this search.</Text>
+                </SearchResultGroup>
+                <SearchResultGroup
+                  title="Shelves"
+                  results={shelves}
+                  emptyMessage="No shelves match this search."
+                >
+                  {(visibleShelves) => (
+                    <ShelvesGrid shelves={visibleShelves} items={allItems} />
                   )}
-                </ResultGroup>
-                <ResultGroup title="Collectors" count={users.length}>
-                  {users.length ? (
+                </SearchResultGroup>
+                <SearchResultGroup
+                  title="Collectors"
+                  results={users}
+                  emptyMessage="No collectors match this search."
+                >
+                  {(visibleUsers) => (
                     <div className="grid collector-results">
-                      {users.map((u) => (
+                      {visibleUsers.map((u) => (
                         <CollectorCard
                           key={u.id}
                           name={u.name}
@@ -181,10 +192,8 @@ export function ExplorePage() {
                         />
                       ))}
                     </div>
-                  ) : (
-                    <Text muted>No collectors match this search.</Text>
                   )}
-                </ResultGroup>
+                </SearchResultGroup>
               </div>
             )
           }
@@ -192,5 +201,51 @@ export function ExplorePage() {
       </section>
       {unfollowConfirmation && <ConfirmationDialog {...unfollowConfirmation} />}
     </>
+  )
+}
+
+function SearchResultGroup<T>({
+  title,
+  results,
+  emptyMessage,
+  children,
+}: {
+  title: string
+  results: T[]
+  emptyMessage: string
+  children: (visibleResults: T[]) => ReactNode
+}) {
+  const [visibleCount, setVisibleCount] = useState(RESULT_BATCH_SIZE)
+  const content = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    if (visibleCount > RESULT_BATCH_SIZE) {
+      // Each result card contributes one link. Continue keyboard navigation at the new batch.
+      const firstNewResult = visibleCount - RESULT_BATCH_SIZE
+      const links = content.current?.querySelectorAll<HTMLAnchorElement>('a[href]')
+      links?.[firstNewResult]?.focus()
+    }
+  }, [visibleCount])
+
+  return (
+    <ResultGroup title={title} count={results.length}>
+      {results.length ? (
+        <div className="stack-small" ref={content}>
+          {children(results.slice(0, visibleCount))}
+          {visibleCount < results.length && (
+            <Button
+              className="search-results-more"
+              variant="secondary"
+              aria-label={`Show more ${title.toLowerCase()}`}
+              onClick={() => setVisibleCount((count) => count + RESULT_BATCH_SIZE)}
+            >
+              Show more
+            </Button>
+          )}
+        </div>
+      ) : (
+        <Text muted>{emptyMessage}</Text>
+      )}
+    </ResultGroup>
   )
 }

@@ -1,4 +1,7 @@
 import type { Comment, Item, Shelf, User } from '../../domain/types'
+import { demoCollections } from './demoCollections'
+
+const demoCollectorIds = demoCollections.map(({ id }) => id)
 
 export const demoCredentials = {
   email: 'demo@shelfspace.app',
@@ -30,11 +33,27 @@ export const seedUsers: Omit<User, 'followerCount'>[] = [
     bio: 'Paper treasures and objects from the last century.',
     interests: ['Books & Comics', 'Memorabilia'],
   },
+  ...demoCollections.map(({ id, name, description, category, tags }) => ({
+    id,
+    name,
+    email: `${id}@example.test`,
+    avatarUrl: '',
+    bio: description,
+    interests: [category, ...tags],
+  })),
 ]
 export const seedFollows: [string, string[]][] = [
-  ['olena', ['sofia']],
+  ['olena', ['sofia', ...demoCollectorIds.slice(0, -2)]],
   ['marko', ['olena']],
   ['sofia', ['marko']],
+  // Offset the lists so the demo shows both mutual and one-way follows.
+  ...demoCollectorIds.map((id, index): [string, string[]] => [
+    id,
+    [
+      ...(index >= 2 ? ['olena'] : []),
+      demoCollectorIds[(index + 1) % demoCollectorIds.length],
+    ],
+  ]),
 ]
 
 export const seedShelves: Shelf[] = [
@@ -73,6 +92,13 @@ export const seedShelves: Shelf[] = [
     description: 'Small witnesses to great stories.',
     coverUrl: '/images/camera.svg',
   },
+  ...demoCollections.map(({ id, shelf, description, image }) => ({
+    id: `${id}-shelf`,
+    ownerId: id,
+    title: shelf,
+    description,
+    coverUrl: `/images/${image}.svg`,
+  })),
 ]
 export const seedItems: Item[] = [
   {
@@ -152,6 +178,20 @@ export const seedItems: Item[] = [
     imageUrl: '/images/miniature.svg',
     createdAt: '2026-10-22T12:00:00Z',
   },
+  ...demoCollections.flatMap(({ id, category, tags, image, items }) =>
+    items.map((name, order) => ({
+      id: `${id}-find-${order + 1}`,
+      shelfId: `${id}-shelf`,
+      ownerId: id,
+      name,
+      description: '',
+      category,
+      tags: [...tags],
+      imageUrl: `/images/${image}.svg`,
+      order,
+      createdAt: '2026-11-06T12:00:00Z',
+    })),
+  ),
 ]
 export const seedComments: Comment[] = [
   {
