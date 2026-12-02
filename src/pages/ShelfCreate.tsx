@@ -4,14 +4,16 @@ import { InlineCreate } from '../ui'
 export function ShelfCreate({
   onCreated,
   disabled,
+  label = '+ Create new shelf',
 }: {
   onCreated: (shelf: Shelf) => void
   disabled?: boolean
+  label?: string
 }) {
   const api = useApi()
   return (
     <InlineCreate
-      label="+ Create new shelf"
+      label={label}
       disabled={disabled}
       fields={[
         { key: 'title', label: 'Shelf name', required: true, maxLength: 80 },

@@ -7,9 +7,10 @@ import { useProfileView } from '../../app/useProfileView'
 import type { Item } from '../../domain/types'
 import { ButtonLink, ConfirmationDialog, ProfileHeader, Text } from '../../ui'
 import { DeleteItemDialog } from '../DeleteItemDialog'
-import { ProfileCollection } from '../ProfileCollection'
+import { ProfileCollection, ProfileConnections, ProfileSocialStats } from '../ProfileCollection'
 import { LoadBoundary } from '../shared'
 import { ShelfCreate } from '../ShelfCreate'
+import { useProfileContent } from '../useProfileContent'
 export function ProfilePage() {
   const api = useApi()
   const { user } = useSession()
@@ -17,7 +18,10 @@ export function ProfilePage() {
   const navigate = useNavigate()
   const [deleteTarget, setDeleteTarget] = useState<Item>()
   const itemsTabButton = useRef<HTMLButtonElement>(null)
+  const followingButton = useRef<HTMLButtonElement>(null)
   const { view, setView } = useProfileView(true)
+  const { contentView, connectionView, toggleConnections } = useProfileContent(view, setView)
+
   const state = useLoad(`profile-${profile.id}`, async () => {
     const [shelves, items, followers, following, savedItems] = await Promise.all([
       api.getShelves(profile.id),
@@ -52,44 +56,67 @@ export function ProfilePage() {
             user={{ ...profile, followerCount: data.followers.length }}
             shelfCount={data.shelves.length}
             itemCount={data.items.length}
+            stats={
+              <ProfileSocialStats
+                followerCount={data.followers.length}
+                followingCount={data.following.length}
+                view={connectionView}
+                onToggle={toggleConnections}
+                followingButtonRef={followingButton}
+              />
+            }
             action={
               <ButtonLink to="/profile/edit" variant="secondary">
                 Edit profile
               </ButtonLink>
             }
           />
+          {connectionView && (
+            <div className="panel">
+              <ProfileConnections
+                collectors={data[connectionView]}
+                view={connectionView}
+                viewerId={profile.id}
+                isOwnProfile
+                followForCollector={(collector, onUnfollowed) =>
+                  getFollowAction(collector, data.followedIds.has(collector.id), onUnfollowed)
+                }
+                onUnfollow={
+                  connectionView === 'following'
+                    ? () => followingButton.current?.focus()
+                    : undefined
+                }
+              />
+            </div>
+          )}
           <ProfileCollection
-            {...data}
             profile={profile}
             viewerId={profile.id}
-            view={view}
+            shelves={data.shelves}
+            items={data.items}
+            saved={data.saved}
+            view={contentView}
             onViewChange={setView}
-            followForCollector={(collector, onUnfollowed) =>
-              getFollowAction(
-                collector,
-                data.followedIds.has(collector.id),
-                onUnfollowed,
-              )
-            }
             itemsTabRef={itemsTabButton}
             actionsForItem={(item) => ({
               editTo: `/items/${item.id}/edit?from=profile`,
               onDelete: () => setDeleteTarget(item),
             })}
             action={
-              view === 'shelves' ? (
+              contentView === 'shelves' ? (
                 <ShelfCreate
+                  label="+ Create shelf"
                   onCreated={(shelf) => navigate(`/shelves/${shelf.id}`)}
                 />
-              ) : view === 'items' ? (
+              ) : contentView === 'items' ? (
                 <ButtonLink to="/profile/items/add" variant="ghost">
-                  + Add new item
+                  + Add item
                 </ButtonLink>
               ) : null
             }
           />
           {unfollowConfirmation && <ConfirmationDialog {...unfollowConfirmation} />}
-          {view === 'items' &&
+          {contentView === 'items' &&
             deleteTarget &&
             deleteTarget.ownerId === user?.id && (
               <DeleteItemDialog
