@@ -1,13 +1,13 @@
 import type { ReactNode, Ref } from 'react'
 import { useApi } from '../app/providers/contexts'
 import { useLoad } from '../app/useLoad'
+import type { ProfileView } from '../app/useProfileView'
 import type { Item, Shelf, User } from '../domain/types'
 import { Button, ButtonLink, EmptyState, Text } from '../ui'
 import type { ItemCardActions } from '../ui/ItemCard/ItemCard'
 import { ItemsGrid, LoadBoundary, ShelvesGrid } from './shared'
-import type { ProfileContentView } from './useProfileContent'
 
-const sectionTitles: Record<ProfileContentView, string> = {
+const sectionTitles: Record<ProfileView, string> = {
   shelves: 'Your shelves',
   items: 'Your items',
   saved: 'Saved items',
@@ -30,8 +30,8 @@ export function ProfileCollection({
   shelves: Shelf[]
   items: Item[]
   saved?: { items: Item[]; users: User[] }
-  view: ProfileContentView
-  onViewChange: (view: ProfileContentView) => void
+  view: ProfileView
+  onViewChange: (view: ProfileView) => void
   action?: ReactNode
   itemsTabRef?: Ref<HTMLButtonElement>
   actionsForItem?: (item: Item) => ItemCardActions | undefined
@@ -39,7 +39,7 @@ export function ProfileCollection({
   const isOwnProfile = profile.id === viewerId
   const savedCollection = isOwnProfile ? saved : undefined
   const sectionTitle = isOwnProfile ? sectionTitles[view] : view === 'items' ? 'Items' : 'Shelves'
-  const views: { id: ProfileContentView; label: string; count: number }[] = [
+  const views: { id: ProfileView; label: string; count: number }[] = [
     { id: 'shelves', label: 'Shelves', count: shelves.length },
     { id: 'items', label: 'Items', count: items.length },
     ...(savedCollection

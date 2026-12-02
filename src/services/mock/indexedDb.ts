@@ -1,5 +1,5 @@
-import { createSeedRecords } from './mockState'
-import type { MockRecords, MockRepository } from './mockState'
+import { applyDemoActivity, createSeedRecords } from './mockState'
+import type { MockRecords, MockRepository, MockState } from './mockState'
 
 export const DATABASE_NAME = 'ShelfSpaceDB'
 const DATABASE_VERSION = 1
@@ -69,7 +69,9 @@ export class IndexedDbMockRepository implements MockRepository {
       transaction.oncomplete = () => resolve()
       transaction.onabort = () => reject(new Error('Could not initialize ShelfSpace storage. Try refreshing the page.'))
       state.onsuccess = () => {
-        if (state.result === undefined) store.add(createSeedRecords().state, STATE_KEY)
+        const existing: MockState | undefined = state.result
+        if (existing === undefined) store.add(createSeedRecords().state, STATE_KEY)
+        else if (applyDemoActivity(existing)) store.put(existing, STATE_KEY)
       }
       accounts.onsuccess = () => {
         if (accounts.result === undefined) store.add(new Map(), ACCOUNTS_KEY)
