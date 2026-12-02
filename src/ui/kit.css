@@ -152,6 +152,10 @@ textarea.control {
   gap: 8px;
   flex-wrap: wrap;
 }
+.nav-inner > .nav-menu-toggle,
+.nav-menu-label {
+  display: none;
+}
 .nav-link {
   display: inline-flex;
   align-items: center;
@@ -577,5 +581,45 @@ a.card:hover {
   }
   .nav-links {
     gap: 0;
+  }
+}
+@media (max-width: 480px) {
+  .nav-inner {
+    position: relative;
+    flex-wrap: nowrap;
+    padding-block: var(--space-2);
+  }
+  .nav-inner > .nav-menu-toggle {
+    display: inline-flex;
+    flex: 0 0 44px;
+    margin-inline-start: auto;
+    padding: var(--space-2);
+  }
+  .nav-links[data-menu-open] {
+    display: none;
+    position: absolute;
+    inset-block-start: calc(100% + var(--space-1));
+    inset-inline-end: var(--space-4);
+    inline-size: min(176px, calc(100% - var(--space-8)));
+    max-block-size: calc(100dvh - var(--app-header-height, 64px) - var(--space-2));
+    overflow-y: auto;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    padding: var(--space-1);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+  .nav-links[data-menu-open='true'] {
+    display: flex;
+  }
+  .nav-links[data-menu-open] > :is(.nav-link, .nav-icon) {
+    justify-content: flex-start;
+    padding: var(--space-2) var(--space-3);
+  }
+  .nav-menu-label {
+    display: inline;
   }
 }

@@ -17,10 +17,10 @@ export function ProfileHeader({
   return (
     <div className="profile-header">
       <Avatar name={user.name} src={user.avatarUrl} size={64} />
-      <div className="profile-name row">
+      <div className="profile-name">
         <Text variant="h1">{user.name}</Text>
-        {action}
       </div>
+      {action && <div className="profile-action">{action}</div>}
       <div className="profile-details stack-small">
         <dl className="profile-stats">
           {[

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react'
-import { expect, fn, within } from '@storybook/test'
+import { expect, fn, userEvent, within } from '@storybook/test'
 import { Navigation } from './Navigation'
 const meta = {
   title: 'UI/Navigation',
@@ -23,5 +23,25 @@ export const ActiveItem: Story = {
   play: async ({ canvasElement }) => {
     const link = within(canvasElement).getByRole('link', { name: 'Profile' })
     await expect(link).toHaveAttribute('aria-current', 'page')
+  },
+}
+export const Mobile: Story = {
+  parameters: { viewport: { defaultViewport: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const menu = canvas.getByRole('button', { name: 'Menu' })
+
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(menu)
+    await expect(menu).toHaveAttribute('aria-expanded', 'true')
+    await expect(canvas.getByRole('link', { name: 'Search' })).toBeVisible()
+    await expect(canvas.getByRole('link', { name: 'Profile' })).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await expect(menu).toHaveFocus()
+
+    await userEvent.click(menu)
+    await userEvent.click(canvas.getByRole('link', { name: 'Profile' }))
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
   },
 }

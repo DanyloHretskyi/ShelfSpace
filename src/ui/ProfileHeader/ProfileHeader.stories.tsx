@@ -32,6 +32,10 @@ export const OwnProfile: Story = {
     ),
   },
 }
+export const MobileOwnProfile: Story = {
+  args: OwnProfile.args,
+  parameters: { viewport: { defaultViewport: 'mobile1' } },
+}
 export const OtherProfile: Story = { args: { action: <Button>Follow</Button> } }
 export const Following: Story = {
   args: {
