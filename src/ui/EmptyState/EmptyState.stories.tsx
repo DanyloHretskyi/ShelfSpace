@@ -13,6 +13,13 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 export const Default: Story = {}
+export const Compact: Story = {
+  args: {
+    title: 'Be the first to comment.',
+    description: '',
+    variant: 'compact',
+  },
+}
 export const WithAction: Story = {
   args: {
     action: <ButtonLink to="/shelves/books/add">Add item</ButtonLink>,

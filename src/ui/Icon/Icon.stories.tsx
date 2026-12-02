@@ -17,5 +17,6 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 export const Bookmark: Story = {}
+export const BookmarkFilled: Story = { args: { name: 'bookmark', filled: true } }
 export const Logout: Story = { args: { name: 'logout' } }
 export const Search: Story = { args: { name: 'search' } }

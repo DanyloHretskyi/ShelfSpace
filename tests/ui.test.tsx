@@ -136,10 +136,45 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         await link(/The Hobbit. Illustrated edition —/)
         assert.equal(dom.window.location.pathname, '/items/hobbit')
-        await link('← Stories on paper')
+        const category = canvas.getByText('Books & Comics', {
+          selector: '.item-category',
+        })
+        const itemTitle = 'The Hobbit. Illustrated edition'
+        assert.equal(
+          category.parentElement?.nextElementSibling,
+          canvas.getByRole('heading', { name: itemTitle, level: 1 }),
+        )
+        const tags = canvas.getByRole('list', { name: 'Tags' })
+        assert.match(tags.previousElementSibling?.textContent ?? '', /Middle-earth/)
+        assert.ok(within(tags).getAllByRole('listitem').length > 0)
+        assert.equal(canvas.queryByText('Category'), null)
+        assert.equal(canvas.queryByText('Tags'), null)
+        assert.ok(
+          canvas.getByRole('link', { name: 'Viktor Shchur, Collection owner' })
+            .closest('.item-owner'),
+        )
+        const breadcrumb = within(
+          canvas.getByRole('navigation', { name: 'Breadcrumb' }),
+        )
+        assert.deepEqual(
+          breadcrumb.getAllByRole('link').map((entry) => entry.getAttribute('href')),
+          ['/profile', '/shelves/books'],
+        )
+        assert.equal(
+          breadcrumb.getByText(itemTitle).getAttribute('aria-current'),
+          'page',
+        )
+        await click(breadcrumb.getByRole('link', { name: 'Stories on paper' }))
         assert.equal(dom.window.location.pathname, '/shelves/books')
         assert.equal(canvas.queryByRole('button', { name: /Move .* up/ }), null)
-        await link('← Back to profile')
+        const shelfBreadcrumb = within(
+          canvas.getByRole('navigation', { name: 'Breadcrumb' }),
+        )
+        assert.equal(
+          shelfBreadcrumb.getByText('Stories on paper').getAttribute('aria-current'),
+          'page',
+        )
+        await click(shelfBreadcrumb.getByRole('link', { name: 'Viktor Shchur' }))
         assert.equal(dom.window.location.pathname, '/profile')
         assert.equal(
           new URLSearchParams(dom.window.location.search).get('tab'),
@@ -174,7 +209,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submit('Create')
         assert.ok(canvas.getByRole('heading', { name: 'Created from profile' }))
         assert.ok(canvas.getByRole('link', { name: '+ Add item' }))
-        await link('← Back to profile')
+        await link('Viktor Shchur')
         assert.ok(canvas.getByRole('link', { name: /Created from profile/ }))
       },
     )
@@ -251,9 +286,13 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         })
         assert.equal(canvas.queryByText(savedMessage), null)
         await link(/Quick profile item —/)
+        assert.equal(canvas.queryByRole('list', { name: 'Tags' }), null)
+        const breadcrumb = within(
+          canvas.getByRole('navigation', { name: 'Breadcrumb' }),
+        )
         assert.equal(
-          canvas
-            .getByRole('link', { name: '← Created from profile' })
+          breadcrumb
+            .getByRole('link', { name: 'Created from profile' })
             .getAttribute('href'),
           `/shelves/${shelfOption.value}`,
         )
@@ -292,7 +331,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         })
         assert.equal(canvas.queryByText(cancelMessage), null)
 
-        await link('← Back to profile')
+        await link('Viktor Shchur')
         await act(async () => {
           await new Promise<void>((resolve) => {
             dom.window.addEventListener('popstate', () => resolve(), { once: true })
@@ -410,7 +449,10 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           /Uploaded item/,
         )
         await link(/Uploaded item —/)
-        await link('← UX test shelf')
+        const breadcrumb = within(
+          canvas.getByRole('navigation', { name: 'Breadcrumb' }),
+        )
+        await click(breadcrumb.getByRole('link', { name: 'UX test shelf' }))
         assert.equal(canvas.queryByRole('button', { name: /Move .* up/ }), null)
         assert.match(
           document
@@ -461,13 +503,47 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       'saved items, reactions, comments, search, and following remain functional',
       async () => {
         await link(/UX test item —/)
-        await submit('☆ Save')
+        const menuBookmark = canvas
+          .getByRole('link', { name: 'Saved items' })
+          .querySelector('svg path')?.getAttribute('d')
+        assert.ok(menuBookmark)
+        const save = canvas.getByRole('button', { name: 'Save', pressed: false })
+        assert.equal(
+          save.querySelector('svg path')?.getAttribute('d'),
+          menuBookmark,
+        )
+        assert.equal(save.querySelector('svg')?.getAttribute('fill'), 'none')
+        await click(save)
+        const saved = canvas.getByRole('button', { name: 'Saved', pressed: true })
+        assert.equal(
+          saved.querySelector('svg path')?.getAttribute('d'),
+          menuBookmark,
+        )
+        assert.equal(saved.querySelector('svg')?.getAttribute('fill'), 'currentColor')
         await submit(/♡ Like/)
+        const emptyComments = within(
+          canvas.getByRole('region', { name: 'Comments · 0' }),
+        )
+        assert.ok(
+          emptyComments.getByText('Be the first to comment.').closest('.empty-compact'),
+        )
         await fill('Your comment', 'A carefully kept find.')
         await submit('Add comment')
-        assert.match(document.body.textContent!, /A carefully kept find/)
+        const comments = within(
+          canvas.getByRole('region', { name: 'Comments · 1' }),
+        )
+        assert.ok(comments.getByText('A carefully kept find.'))
+        assert.equal(comments.queryByText('Be the first to comment.'), null)
         await link('Saved items')
-        assert.ok(canvas.getByRole('link', { name: /UX test item —/ }))
+        const savedCard = canvas.getByRole('link', { name: /UX test item —/ })
+        assert.equal(
+          savedCard.querySelector('svg path')?.getAttribute('d'),
+          menuBookmark,
+        )
+        assert.equal(
+          savedCard.querySelector('svg')?.getAttribute('fill'),
+          'currentColor',
+        )
         await link('Search')
         await fill('Search', 'Coltrane')
         await submit('Search')
@@ -480,7 +556,14 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await link('Jazz after midnight Items: 1')
         assert.equal(canvas.queryByRole('button', { name: 'Edit shelf' }), null)
         assert.equal(canvas.queryByRole('link', { name: '+ Add item' }), null)
-        await link('← Back to profile')
+        const shelfBreadcrumb = within(
+          canvas.getByRole('navigation', { name: 'Breadcrumb' }),
+        )
+        assert.equal(
+          shelfBreadcrumb.getByText('Jazz after midnight').getAttribute('aria-current'),
+          'page',
+        )
+        await click(shelfBreadcrumb.getByRole('link', { name: 'Marko Lisovyi' }))
         assert.equal(dom.window.location.pathname, '/users/marko')
         assert.equal(
           canvas

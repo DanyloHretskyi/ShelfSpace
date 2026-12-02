@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useApi, useSession } from '../../app/providers/contexts'
 import { useLoad } from '../../app/useLoad'
 import {
+  Breadcrumbs,
   Button,
   ButtonLink,
   EmptyState,
+  Icon,
   ProfilePreview,
   StatusMessage,
   Tag,
@@ -65,25 +67,31 @@ export function ItemDetailsPage() {
   }
   return (
     <LoadBoundary state={state}>
-      {(data) =>
-        !data ? (
-          <NotFound title="Item not found" />
-        ) : (
+      {(data) => {
+        if (!data) return <NotFound title="Item not found" />
+        const ownerPath =
+          data.item.ownerId === me?.id ? '/profile' : `/users/${data.item.ownerId}`
+        return (
           <div className="stack">
-            <div>
-              <Link to={`/shelves/${data.item.shelfId}`}>
-                ← {data.shelf?.title ?? 'Back to shelf'}
-              </Link>
-            </div>
+            <Breadcrumbs
+              ancestors={[
+                ...(data.owner ? [{ label: data.owner.name, to: ownerPath }] : []),
+                {
+                  label: data.shelf?.title ?? 'View shelf',
+                  to: `/shelves/${data.item.shelfId}`,
+                },
+              ]}
+              current={data.item.name}
+            />
             <div className="item-detail">
               <img
                 className="detail-image"
                 src={data.item.imageUrl}
                 alt={data.item.name}
               />
-              <div className="stack">
+              <div className="item-detail-content stack">
                 <div className="row">
-                  <Tag>{data.item.category}</Tag>
+                  <span className="item-category">{data.item.category}</span>
                   <Text variant="caption" muted>
                     {new Date(data.item.createdAt).toLocaleDateString('en-GB', {
                       timeZone: 'UTC',
@@ -92,11 +100,15 @@ export function ItemDetailsPage() {
                 </div>
                 <Text variant="h1">{data.item.name}</Text>
                 <Text>{data.item.description}</Text>
-                <div className="row">
-                  {data.item.tags.map((t) => (
-                    <Tag key={t}>{t}</Tag>
-                  ))}
-                </div>
+                {data.item.tags.length > 0 && (
+                  <ul className="item-tags row" role="list" aria-label="Tags">
+                    {data.item.tags.map((tag) => (
+                      <li key={tag}>
+                        <Tag>{tag}</Tag>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {data.item.positionId && (
                   <Text variant="caption" muted>
                     Position:{' '}
@@ -111,16 +123,12 @@ export function ItemDetailsPage() {
                   </Text>
                 )}
                 {data.owner && (
-                  <div className="panel">
+                  <div className="item-owner panel">
                     <ProfilePreview
                       name={data.owner.name}
                       avatarUrl={data.owner.avatarUrl}
                       caption="Collection owner"
-                      to={
-                        data.owner.id === me?.id
-                          ? '/profile'
-                          : `/users/${data.owner.id}`
-                      }
+                      to={ownerPath}
                     />
                   </div>
                 )}
@@ -139,7 +147,8 @@ export function ItemDetailsPage() {
                     aria-pressed={data.social.saved}
                     onClick={() => void action('save')}
                   >
-                    {data.social.saved ? '★ Saved' : '☆ Save'}
+                    <Icon name="bookmark" filled={data.social.saved} />
+                    {data.social.saved ? 'Saved' : 'Save'}
                   </Button>
                   <Button
                     variant="secondary"
@@ -154,8 +163,13 @@ export function ItemDetailsPage() {
               </div>
             </div>
             {error && <StatusMessage tone="error">{error}</StatusMessage>}
-            <section className="narrow stack">
-              <Text variant="h2">Comments · {data.comments.length}</Text>
+            <section
+              className="item-comments narrow stack"
+              aria-labelledby="item-comments-heading"
+            >
+              <Text variant="h2" id="item-comments-heading">
+                Comments · {data.comments.length}
+              </Text>
               {data.comments.length ? (
                 <div>
                   {data.comments.map((c) => (
@@ -174,10 +188,7 @@ export function ItemDetailsPage() {
                   ))}
                 </div>
               ) : (
-                <EmptyState
-                  title="Start a conversation"
-                  description="Share your thoughts about this item."
-                />
+                <EmptyState title="Be the first to comment." variant="compact" />
               )}
               <form onSubmit={submit} className="form">
                 <Textarea
@@ -196,7 +207,7 @@ export function ItemDetailsPage() {
             </section>
           </div>
         )
-      }
+      }}
     </LoadBoundary>
   )
 }

@@ -4,18 +4,25 @@ export function EmptyState({
   title,
   description,
   action,
+  variant = 'default',
 }: {
   title: string
-  description: string
+  description?: string
   action?: ReactNode
+  variant?: 'default' | 'compact'
 }) {
+  const compact = variant === 'compact'
   return (
-    <div className="empty">
-      <span className="empty-icon" aria-hidden="true">
-        ▤
-      </span>
-      <Text variant="h2">{title}</Text>
-      <Text muted>{description}</Text>
+    <div className={compact ? 'empty-compact' : 'empty'}>
+      {!compact && (
+        <span className="empty-icon" aria-hidden="true">
+          ▤
+        </span>
+      )}
+      <Text variant={compact ? 'body' : 'h2'} muted={compact}>
+        {title}
+      </Text>
+      {description && <Text muted>{description}</Text>}
       {action}
     </div>
   )

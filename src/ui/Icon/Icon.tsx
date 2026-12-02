@@ -1,9 +1,15 @@
-export function Icon({ name }: { name: 'bookmark' | 'logout' | 'search' }) {
+export function Icon({
+  name,
+  filled = false,
+}: {
+  name: 'bookmark' | 'logout' | 'search'
+  filled?: boolean
+}) {
   return (
     <svg
       className="icon"
       viewBox="0 0 24 24"
-      fill="none"
+      fill={name === 'bookmark' && filled ? 'currentColor' : 'none'}
       stroke="currentColor"
       strokeWidth="1.8"
       strokeLinecap="round"

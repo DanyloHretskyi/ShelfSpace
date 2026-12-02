@@ -1,8 +1,9 @@
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { useState } from 'react'
 import { useApi, useSession } from '../../app/providers/contexts'
 import { useLoad } from '../../app/useLoad'
 import {
+  Breadcrumbs,
   Button,
   ButtonLink,
   EmptyState,
@@ -56,17 +57,17 @@ export function ShelfPage() {
           <NotFound title="Shelf not found" />
         ) : (
           <div className="stack">
-            <div>
-              <Link
-                to={
-                  shelf.ownerId === user?.id
+            <Breadcrumbs
+              ancestors={[
+                {
+                  label: owner?.name ?? 'Collector',
+                  to: shelf.ownerId === user?.id
                     ? '/profile?tab=shelves'
-                    : `/users/${shelf.ownerId}?tab=shelves`
-                }
-              >
-                ← Back to profile
-              </Link>
-            </div>
+                    : `/users/${shelf.ownerId}?tab=shelves`,
+                },
+              ]}
+              current={shelf.title}
+            />
             <PageHeading
               title={shelf.title}
               description={shelf.description}
@@ -100,18 +101,6 @@ export function ShelfPage() {
                 move items.
               </Text>
             )}
-            <Text muted>
-              Collection:{' '}
-              <Link
-                to={
-                  shelf.ownerId === user?.id
-                    ? '/profile'
-                    : `/users/${shelf.ownerId}`
-                }
-              >
-                {owner?.name ?? 'Collector'}
-              </Link>
-            </Text>
             {items.length ? (
               <div className="grid visual-grid">
                 {items.map((item, index) => (

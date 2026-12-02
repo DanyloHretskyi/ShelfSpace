@@ -57,7 +57,7 @@ p {
 .page:focus-visible:has(> .auth-layout) {
   outline: none;
 }
-.page:has(.profile-header) {
+.page:has(.profile-header, .breadcrumbs) {
   padding-block-start: var(--space-6);
 }
 .page-heading {
@@ -257,6 +257,36 @@ p {
   grid-template-columns: 1.1fr 1fr;
   gap: 40px;
 }
+.item-detail-content {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.item-category {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.item-tags {
+  gap: var(--space-2);
+  margin: 0;
+  list-style: none;
+  padding: 0;
+}
+.item-tags li {
+  min-width: 0;
+  max-width: 100%;
+}
+.item-owner {
+  align-self: flex-start;
+  max-inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+}
+.item-owner .profile-preview {
+  gap: var(--space-2);
+}
+.item-owner .profile-preview > .stack-small {
+  min-width: 0;
+  gap: var(--space-1);
+}
 .detail-image {
   width: 100%;
   max-height: 600px;
@@ -270,6 +300,9 @@ p {
   object-fit: cover;
   border-radius: 8px;
   background: var(--color-bg);
+}
+.item-comments {
+  gap: var(--space-4);
 }
 .comment {
   padding: 16px 0;
@@ -304,7 +337,7 @@ p {
   .page:has(> .auth-layout) {
     padding-block: var(--space-6);
   }
-  .page:has(.profile-header) {
+  .page:has(.profile-header, .breadcrumbs) {
     padding-block-start: var(--space-4);
   }
   .page-heading {

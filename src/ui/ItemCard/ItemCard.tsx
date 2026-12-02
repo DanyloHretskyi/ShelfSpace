@@ -1,5 +1,6 @@
 import type { Item } from '../../domain/types'
 import { Link } from 'react-router-dom'
+import { Icon } from '../Icon/Icon'
 import { Text } from '../Text/Text'
 import { Tag } from '../Tag/Tag'
 export function ItemCard({
@@ -29,7 +30,12 @@ export function ItemCard({
         {!visual && (
           <div className="card-bottom">
             <Tag>{item.category}</Tag>
-            {saved && <Text variant="caption">☆ Saved</Text>}
+            {saved && (
+              <span className="card-saved">
+                <Icon name="bookmark" filled />
+                <Text variant="caption">Saved</Text>
+              </span>
+            )}
           </div>
         )}
         <Text variant="h3">{item.name}</Text>
