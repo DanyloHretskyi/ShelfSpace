@@ -24,3 +24,5 @@ export const Logout: Story = { args: { name: 'logout' } }
 export const Search: Story = { args: { name: 'search' } }
 export const Edit: Story = { args: { name: 'edit' } }
 export const Trash: Story = { args: { name: 'trash' } }
+export const UserPlus: Story = { args: { name: 'user-plus' } }
+export const UserMinus: Story = { args: { name: 'user-minus' } }

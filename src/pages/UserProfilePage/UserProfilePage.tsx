@@ -1,29 +1,26 @@
-import { useState } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router-dom'
-import { useApi, useSession, useToast } from '../../app/providers/contexts'
+import { useApi, useSession } from '../../app/providers/contexts'
+import { useFollowCollector } from '../../app/useFollowCollector'
 import { useLoad } from '../../app/useLoad'
 import { useProfileView } from '../../app/useProfileView'
-import type { User } from '../../domain/types'
-import { Button, ProfileHeader } from '../../ui'
+import { Button, ConfirmationDialog, ProfileHeader } from '../../ui'
 import { ProfileCollection } from '../ProfileCollection'
 import { LoadBoundary, NotFound } from '../shared'
 export function UserProfilePage() {
   const { userId = '' } = useParams()
   const api = useApi()
   const { user: me } = useSession()
-  const showToast = useToast()
-  const [busy, setBusy] = useState(false)
   const { search } = useLocation()
   const { view, setView } = useProfileView()
   const state = useLoad(`user-${userId}-${me?.id}`, async () => {
     const user = await api.getUser(userId)
     if (!user) return null
-    const [shelves, items, followers, following, isFollowing] = await Promise.all([
+    const [shelves, items, followers, following, myFollowing] = await Promise.all([
       api.getShelves(userId),
       api.getItems(),
       api.getFollowers(userId),
       api.getFollowing(userId),
-      api.isFollowing(userId),
+      api.getFollowing(me!.id),
     ])
     return {
       user,
@@ -31,36 +28,19 @@ export function UserProfilePage() {
       items: items.filter((item) => item.ownerId === userId),
       followers,
       following,
-      isFollowing,
+      followedIds: new Set(myFollowing.map(({ id }) => id)),
     }
   })
+  const { getFollowAction, unfollowConfirmation } = useFollowCollector(state.reload)
 
   if (userId === me?.id) return <Navigate to={`/profile${search}`} replace />
 
-  async function follow(profile: User, active: boolean) {
-    if (busy) return
-    setBusy(true)
-    try {
-      await api.setFollowing(profile.id, active)
-      state.reload()
-      showToast(
-        active ? `Following ${profile.name}.` : `Unfollowed ${profile.name}.`,
-        'success',
-      )
-    } catch (e) {
-      showToast(
-        e instanceof Error ? e.message : 'Could not update your subscription.',
-        'error',
-      )
-    } finally {
-      setBusy(false)
-    }
-  }
   return (
     <LoadBoundary state={state}>
       {(data) => {
         if (!data) return <NotFound title="Collector not found" />
-        const { user, shelves, items, followers, following, isFollowing } = data
+        const { user, shelves, items, followers, following, followedIds } = data
+        const follow = getFollowAction(user, followedIds.has(user.id))
         return (
           <div className="stack">
             <ProfileHeader
@@ -68,17 +48,20 @@ export function UserProfilePage() {
               shelfCount={shelves.length}
               itemCount={items.length}
               action={
-                <Button
-                  variant={isFollowing ? 'secondary' : 'primary'}
-                  disabled={busy}
-                  aria-pressed={isFollowing}
-                  title={isFollowing ? 'Unfollow' : 'Follow'}
-                  onClick={() => void follow(user, !isFollowing)}
-                >
-                  {isFollowing ? 'Following' : 'Follow'}
-                </Button>
+                follow && (
+                  <Button
+                    variant={follow.following ? 'secondary' : 'primary'}
+                    disabled={follow.busy}
+                    aria-pressed={follow.following}
+                    title={follow.following ? 'Unfollow' : 'Follow'}
+                    onClick={follow.onToggle}
+                  >
+                    {follow.following ? 'Following' : 'Follow'}
+                  </Button>
+                )
               }
             />
+            {unfollowConfirmation && <ConfirmationDialog {...unfollowConfirmation} />}
             <ProfileCollection
               profile={user}
               viewerId={me!.id}
@@ -88,6 +71,9 @@ export function UserProfilePage() {
               following={following}
               view={view}
               onViewChange={setView}
+              followForCollector={(collector) =>
+                getFollowAction(collector, followedIds.has(collector.id))
+              }
             />
           </div>
         )

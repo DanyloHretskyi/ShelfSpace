@@ -2,13 +2,15 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useApi, useSession, useToast } from '../../app/providers/contexts'
+import { useFollowCollector } from '../../app/useFollowCollector'
 import { useLoad } from '../../app/useLoad'
 import type { Item } from '../../domain/types'
 import {
   Button,
   EmptyState,
   Input,
-  ProfilePreview,
+  CollectorCard,
+  ConfirmationDialog,
   Select,
   Text,
   ResultGroup,
@@ -27,12 +29,15 @@ export function ExplorePage() {
   >({})
   const categories = useLoad('categories', () => api.getCategories())
   const state = useLoad(`explore-${user?.id}-${params}`, async () => {
-    const results = await api.search({
-      keyword: params.get('keyword') ?? '',
-      category: params.get('category') ?? '',
-      tag: params.get('tag') ?? '',
-    })
-    const allItems = await api.getItems()
+    const [results, allItems, following] = await Promise.all([
+      api.search({
+        keyword: params.get('keyword') ?? '',
+        category: params.get('category') ?? '',
+        tag: params.get('tag') ?? '',
+      }),
+      api.getItems(),
+      user ? api.getFollowing(user.id) : Promise.resolve([]),
+    ])
     const owners = await Promise.all(
       [...new Set(allItems.map((i) => i.ownerId))].map((id) => api.getUser(id)),
     )
@@ -40,8 +45,10 @@ export function ExplorePage() {
       ...results,
       allItems,
       owners: owners.filter((u) => u !== undefined),
+      followedIds: new Set(following.map(({ id }) => id)),
     }
   })
+  const { getFollowAction, unfollowConfirmation } = useFollowCollector(state.reload)
   function submit(e: FormEvent) {
     e.preventDefault()
     setParams({ keyword, category, tag })
@@ -109,7 +116,7 @@ export function ExplorePage() {
       </form>
       <section className="section">
         <LoadBoundary state={state}>
-          {({ items, shelves, users, allItems, owners, itemActivity }) =>
+          {({ items, shelves, users, allItems, owners, itemActivity, followedIds }) =>
             items.length + shelves.length + users.length === 0 ? (
               <EmptyState
                 title="No results found"
@@ -158,18 +165,20 @@ export function ExplorePage() {
                 </ResultGroup>
                 <ResultGroup title="Collectors" count={users.length}>
                   {users.length ? (
-                    <div className="grid">
+                    <div className="grid collector-results">
                       {users.map((u) => (
-                        <div className="panel" key={u.id}>
-                          <ProfilePreview
-                            name={u.name}
-                            avatarUrl={u.avatarUrl}
-                            caption={`${u.followerCount} followers`}
-                            to={
-                              u.id === user?.id ? '/profile' : `/users/${u.id}`
-                            }
-                          />
-                        </div>
+                        <CollectorCard
+                          key={u.id}
+                          name={u.name}
+                          avatarUrl={u.avatarUrl}
+                          caption={`${u.followerCount} followers`}
+                          to={
+                            u.id === user?.id
+                              ? '/profile'
+                              : `/users/${encodeURIComponent(u.id)}`
+                          }
+                          follow={getFollowAction(u, followedIds.has(u.id))}
+                        />
                       ))}
                     </div>
                   ) : (
@@ -181,6 +190,7 @@ export function ExplorePage() {
           }
         </LoadBoundary>
       </section>
+      {unfollowConfirmation && <ConfirmationDialog {...unfollowConfirmation} />}
     </>
   )
 }

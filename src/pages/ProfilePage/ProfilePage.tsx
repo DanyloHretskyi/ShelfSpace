@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApi, useSession } from '../../app/providers/contexts'
+import { useFollowCollector } from '../../app/useFollowCollector'
 import { useLoad } from '../../app/useLoad'
 import { useProfileView } from '../../app/useProfileView'
 import type { Item } from '../../domain/types'
-import { ButtonLink, ProfileHeader, Text } from '../../ui'
+import { ButtonLink, ConfirmationDialog, ProfileHeader, Text } from '../../ui'
 import { DeleteItemDialog } from '../DeleteItemDialog'
 import { ProfileCollection } from '../ProfileCollection'
 import { LoadBoundary } from '../shared'
@@ -35,12 +36,14 @@ export function ProfilePage() {
       items: items.filter((item) => item.ownerId === profile.id),
       followers,
       following,
+      followedIds: new Set(following.map(({ id }) => id)),
       saved: {
         items: savedItems,
         users: savedOwners.filter((owner) => owner !== undefined),
       },
     }
   })
+  const { getFollowAction, unfollowConfirmation } = useFollowCollector(state.reload)
   return (
     <LoadBoundary state={state}>
       {(data) => (
@@ -61,6 +64,13 @@ export function ProfilePage() {
             viewerId={profile.id}
             view={view}
             onViewChange={setView}
+            followForCollector={(collector, onUnfollowed) =>
+              getFollowAction(
+                collector,
+                data.followedIds.has(collector.id),
+                onUnfollowed,
+              )
+            }
             itemsTabRef={itemsTabButton}
             actionsForItem={(item) => ({
               editTo: `/items/${item.id}/edit?from=profile`,
@@ -78,6 +88,7 @@ export function ProfilePage() {
               ) : null
             }
           />
+          {unfollowConfirmation && <ConfirmationDialog {...unfollowConfirmation} />}
           {view === 'items' &&
             deleteTarget &&
             deleteTarget.ownerId === user?.id && (

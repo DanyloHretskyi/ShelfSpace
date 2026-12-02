@@ -1,10 +1,12 @@
+import { useRef } from 'react'
 import type { ReactNode, Ref } from 'react'
 import { useApi } from '../app/providers/contexts'
 import { useLoad } from '../app/useLoad'
 import type { ProfileView } from '../app/useProfileView'
 import type { Item, Shelf, User } from '../domain/types'
 import type { CollectorSummary } from '../services/types'
-import { Button, ButtonLink, EmptyState, ProfilePreview } from '../ui'
+import { Button, ButtonLink, CollectorCard, EmptyState } from '../ui'
+import type { CollectorFollowAction } from '../ui/CollectorCard/CollectorCard'
 import type { ItemCardActions } from '../ui/ItemCard/ItemCard'
 import { ItemsGrid, LoadBoundary, ShelvesGrid } from './shared'
 
@@ -21,6 +23,7 @@ export function ProfileCollection({
   action,
   itemsTabRef,
   actionsForItem,
+  followForCollector,
 }: {
   profile: User
   viewerId: string
@@ -34,7 +37,12 @@ export function ProfileCollection({
   action?: ReactNode
   itemsTabRef?: Ref<HTMLButtonElement>
   actionsForItem?: (item: Item) => ItemCardActions | undefined
+  followForCollector: (
+    collector: CollectorSummary,
+    onUnfollowed?: () => void,
+  ) => CollectorFollowAction | undefined
 }) {
+  const followingTab = useRef<HTMLButtonElement>(null)
   const isOwnProfile = profile.id === viewerId
   const savedCollection = isOwnProfile ? saved : undefined
   const views: { id: ProfileView; label: string; count: number }[] = [
@@ -67,7 +75,13 @@ export function ProfileCollection({
           {views.map(({ id, label, count }) => (
             <Button
               key={id}
-              ref={id === 'items' ? itemsTabRef : undefined}
+              ref={
+                id === 'items'
+                  ? itemsTabRef
+                  : id === 'following'
+                    ? followingTab
+                    : undefined
+              }
               variant="ghost"
               aria-pressed={view === id}
               onClick={() => onViewChange(id)}
@@ -137,6 +151,12 @@ export function ProfileCollection({
           view={view}
           viewerId={viewerId}
           isOwnProfile={isOwnProfile}
+          followForCollector={followForCollector}
+          onUnfollow={
+            isOwnProfile && view === 'following'
+              ? () => followingTab.current?.focus()
+              : undefined
+          }
         />
       )}
     </section>
@@ -177,11 +197,18 @@ function ProfileConnections({
   view,
   viewerId,
   isOwnProfile,
+  followForCollector,
+  onUnfollow,
 }: {
   collectors: CollectorSummary[]
   view: 'followers' | 'following'
   viewerId: string
   isOwnProfile: boolean
+  followForCollector: (
+    collector: CollectorSummary,
+    onUnfollowed?: () => void,
+  ) => CollectorFollowAction | undefined
+  onUnfollow?: () => void
 }) {
   if (!collectors.length)
     return (
@@ -206,15 +233,19 @@ function ProfileConnections({
       role="list"
       aria-label={view === 'followers' ? 'Followers' : 'Following'}
     >
-      {collectors.map(({ id, name, avatarUrl }) => (
-        <li key={id} className="panel">
-          <ProfilePreview
-            name={name}
-            avatarUrl={avatarUrl}
-            to={id === viewerId ? '/profile' : `/users/${encodeURIComponent(id)}`}
-          />
-        </li>
-      ))}
+      {collectors.map((collector) => {
+        const { id, name, avatarUrl } = collector
+        return (
+          <li key={id}>
+            <CollectorCard
+              name={name}
+              avatarUrl={avatarUrl}
+              to={id === viewerId ? '/profile' : `/users/${encodeURIComponent(id)}`}
+              follow={followForCollector(collector, onUnfollow)}
+            />
+          </li>
+        )
+      })}
     </ul>
   )
 }

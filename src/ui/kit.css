@@ -430,6 +430,43 @@ a.card:hover {
   gap: 16px;
   color: var(--color-text);
 }
+.collector-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  block-size: 100%;
+}
+.collector-card .profile-preview {
+  flex: 1;
+  min-inline-size: 0;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.collector-card .profile-preview > div {
+  min-inline-size: 0;
+}
+.collector-card > .button {
+  --follow-button-size: calc(var(--space-8) + var(--space-1));
+  flex: 0 0 var(--follow-button-size);
+  min-block-size: var(--follow-button-size);
+  margin-inline-end: var(--space-2);
+  padding: var(--space-1);
+  border-color: color-mix(in srgb, var(--color-secondary) 50%, var(--color-border));
+  color: color-mix(in srgb, var(--color-primary) 45%, var(--color-secondary));
+}
+.collector-card > .button .icon {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
+@media (pointer: coarse) {
+  .collector-card > .button {
+    --follow-button-size: 44px;
+  }
+}
+.collector-card > .button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .tag {
   display: inline-block;
   padding: 2px 8px;

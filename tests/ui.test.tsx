@@ -602,7 +602,56 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.equal(items.getAttribute('aria-expanded'), 'false')
         assert.equal(dom.window.location.href, originalUrl)
         await click(items)
+        const collectorResults = within(
+          document.getElementById(collectors.getAttribute('aria-controls')!)!,
+        )
+        assert.equal(
+          collectorResults.queryByRole('button', { name: 'Follow Viktor Shchur' }),
+          null,
+        )
+        const followMarko = collectorResults.getByRole('button', {
+          name: 'Follow Marko Lisovyi',
+          pressed: false,
+        })
+        await click(followMarko)
+        assert.equal(followMarko.getAttribute('aria-pressed'), 'true')
+        assert.ok(collectorResults.getByRole('link', { name: 'Marko Lisovyi, 2 followers' }))
+        await click(followMarko)
+        const cancelUnfollow = within(
+          canvas.getByRole('dialog', { name: 'Unfollow Marko Lisovyi?' }),
+        ).getByRole('button', { name: 'Cancel' })
+        assert.equal(document.activeElement, cancelUnfollow)
+        await click(cancelUnfollow)
+        assert.equal(document.activeElement, followMarko)
+        assert.equal(followMarko.getAttribute('aria-pressed'), 'true')
+        assert.equal(dom.window.location.href, originalUrl)
         await link('Profile')
+        await submit('Following · 2')
+        const following = within(canvas.getByRole('list', { name: 'Following' }))
+        await click(following.getByRole('button', { name: 'Follow Marko Lisovyi', pressed: true }))
+        assert.ok(following.getByRole('link', { name: 'Marko Lisovyi' }))
+        await click(
+          within(canvas.getByRole('dialog', { name: 'Unfollow Marko Lisovyi?' }))
+            .getByRole('button', { name: 'Unfollow' }),
+        )
+        assert.equal(following.queryByRole('link', { name: 'Marko Lisovyi' }), null)
+        assert.equal(
+          document.activeElement,
+          canvas.getByRole('button', { name: 'Following · 1', pressed: true }),
+        )
+        await submit('Followers · 1')
+        const followers = within(canvas.getByRole('list', { name: 'Followers' }))
+        const followBack = followers.getByRole('button', {
+          name: 'Follow Marko Lisovyi',
+          pressed: false,
+        })
+        await click(followBack)
+        assert.equal(followBack.getAttribute('aria-pressed'), 'true')
+        assert.ok(canvas.getByRole('button', { name: 'Following · 2' }))
+        await click(followBack)
+        await submit('Unfollow')
+        assert.equal(followBack.getAttribute('aria-pressed'), 'false')
+        await submit(/^Shelves ·/)
         await link('UX test shelf Items: 2')
       },
     )
@@ -694,10 +743,15 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submit('Following · 1')
         const markoFollowing = within(canvas.getByRole('list', { name: 'Following' }))
         assert.ok(markoFollowing.getByRole('link', { name: 'Viktor Shchur' }))
+        assert.equal(
+          markoFollowing.queryByRole('button', { name: 'Follow Viktor Shchur' }),
+          null,
+        )
         await submit('Followers · 1')
         assert.equal(dom.window.location.search, '?tab=followers')
         const markoFollowers = within(canvas.getByRole('list', { name: 'Followers' }))
         assert.ok(markoFollowers.getByRole('link', { name: 'Sofia Melnyk' }))
+        assert.ok(markoFollowers.getByRole('button', { name: 'Follow Sofia Melnyk', pressed: true }))
         await submit('Follow')
         assert.ok(canvas.getByRole('button', { name: 'Following' }))
         assert.ok(canvas.getByRole('button', { name: 'Followers · 2', pressed: true }))
@@ -706,6 +760,8 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         const myFollowing = within(canvas.getByRole('list', { name: 'Following' }))
         await click(myFollowing.getByRole('link', { name: 'Marko Lisovyi' }))
         await submit('Following')
+        assert.ok(canvas.getByRole('dialog', { name: 'Unfollow Marko Lisovyi?' }))
+        await submit('Unfollow')
         assert.ok(canvas.getByRole('button', { name: 'Follow' }))
         await submit('Followers · 1')
         assert.equal(

@@ -15,6 +15,18 @@ const icons = {
   ),
   edit: <path d="M4 20l5-1L20 8l-4-4L5 15l-1 5ZM14 6l4 4" />,
   trash: <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" />,
+  'user-plus': (
+    <>
+      <circle cx="9" cy="7" r="3.5" />
+      <path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3a4.5 4.5 0 0 1 4.5 4.5V20m4-12v6m-3-3h6" />
+    </>
+  ),
+  'user-minus': (
+    <>
+      <circle cx="9" cy="7" r="3.5" />
+      <path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3a4.5 4.5 0 0 1 4.5 4.5V20m1-9h6" />
+    </>
+  ),
 }
 
 export function Icon({
