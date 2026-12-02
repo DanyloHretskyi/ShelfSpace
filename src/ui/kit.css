@@ -315,6 +315,35 @@ a.card:hover {
 .status-warning {
   color: var(--color-warning);
 }
+.toast {
+  position: fixed;
+  z-index: 10;
+  inset-inline-start: var(--space-4);
+  inset-block-end: max(var(--space-4), env(safe-area-inset-bottom, 0px));
+  max-inline-size: calc(100% - var(--space-8));
+  pointer-events: none;
+}
+.toast-message {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-sm);
+  font: var(--type-caption);
+  overflow-wrap: anywhere;
+  animation: toast-enter 150ms ease-out;
+}
+.toast-success > .toast-message {
+  color: var(--color-success);
+  border-color: currentColor;
+}
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
 .empty {
   padding: 48px 24px;
   border: 1px dashed var(--color-border);

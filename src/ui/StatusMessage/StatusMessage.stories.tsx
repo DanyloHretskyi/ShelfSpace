@@ -18,6 +18,6 @@ export const Error: Story = {
 export const Warning: Story = {
   args: {
     tone: 'warning',
-    children: 'Changes canceled. No item was saved.',
+    children: 'Save your changes before leaving this page.',
   },
 }

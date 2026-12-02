@@ -2,9 +2,9 @@
 
 ## Quick item creation from the profile (UX-04)
 
-**+ Add new item** opens the item form from the **Items** tab of your own profile. Choose one of your shelves or create a shelf in the form. Saving returns to **Items** with a confirmation. Canceling returns to **Items** and discards the item draft.
+**+ Add new item** opens the item form from the **Items** tab of your own profile. Choose one of your shelves or create a shelf in the form. Saving or canceling returns to **Items**. Canceling discards the item draft.
 
-The DOM walkthrough verifies that the action stays on the owner's **Items** tab, requires a shelf, saves to the selected shelf, and discards canceled drafts.
+The profile and shelf use the same bottom-left notification. Saving an item or its edits shows a green confirmation. Canceling shows a neutral confirmation. Both disappear after three seconds. The DOM walkthrough verifies shelf selection, saved items, canceled drafts, and the notification tones and timeout.
 
 ## Focused navigation refinement — 2026-11-05
 

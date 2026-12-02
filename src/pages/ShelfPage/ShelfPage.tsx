@@ -10,8 +10,11 @@ import {
   ItemOrderControls,
   StatusMessage,
   Text,
+  Toast,
+  type ToastProps,
 } from '../../ui'
 import { LoadBoundary, NotFound, PageHeading } from '../shared'
+
 export function ShelfPage() {
   const { shelfId = '' } = useParams()
   const api = useApi()
@@ -31,10 +34,7 @@ export function ShelfPage() {
       positions: shelf ? await api.getPositions(shelfId) : [],
     }
   })
-  const notice = location.state as {
-    outcome?: 'cancel' | 'success' | 'updated'
-    itemName?: string
-  } | null
+  const toast = (location.state as { toast?: ToastProps } | null)?.toast
   async function move(itemId: string, direction: 'up' | 'down') {
     if (!editing || busy) return
     setBusy(true)
@@ -91,17 +91,7 @@ export function ShelfPage() {
                 )
               }
             />
-            {notice?.outcome && (
-              <StatusMessage
-                tone={notice.outcome === 'cancel' ? 'warning' : 'success'}
-              >
-                {notice.outcome === 'updated'
-                  ? `Item “${notice.itemName}” updated.`
-                  : notice.outcome === 'success'
-                    ? `Item “${notice.itemName}” added to the shelf.`
-                    : 'Changes canceled. No item was saved.'}
-              </StatusMessage>
-            )}
+            {toast && <Toast key={location.key} {...toast} />}
             {message && <StatusMessage>{message}</StatusMessage>}
             {error && <StatusMessage tone="error">{error}</StatusMessage>}
             {editing && (

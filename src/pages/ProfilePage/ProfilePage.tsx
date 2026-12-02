@@ -8,6 +8,8 @@ import {
   ProfileHeader,
   StatusMessage,
   Text,
+  Toast,
+  type ToastProps,
 } from '../../ui'
 import { ItemsGrid, LoadBoundary, ShelvesGrid } from '../shared'
 import { ShelfCreate } from '../ShelfCreate'
@@ -24,12 +26,14 @@ export function ProfilePage() {
     shelves: await api.getShelves(user!.id),
     items: (await api.getItems()).filter((item) => item.ownerId === user!.id),
   }))
-  const message = (location.state as { message?: string } | null)?.message
+  const { message, toast } =
+    (location.state as { message?: string; toast?: ToastProps } | null) ?? {}
   return (
     <LoadBoundary state={state}>
       {({ shelves, items }) => (
         <div className="stack">
           {message && <StatusMessage>{message}</StatusMessage>}
+          {toast && <Toast key={location.key} {...toast} />}
           <ProfileHeader
             user={user!}
             shelfCount={shelves.length}

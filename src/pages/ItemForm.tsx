@@ -14,6 +14,7 @@ import {
   StatusMessage,
   Text,
   Textarea,
+  type ToastProps,
 } from '../ui'
 import type { ImageStatus } from '../ui/ImagePicker/ImagePicker'
 import { validateImage } from '../ui/ImagePicker/imageValidation'
@@ -59,6 +60,10 @@ export function ItemForm({
   const positionsUnavailable = !form.shelfId || positions.loading
   const change = (key: keyof typeof form, value: string) =>
     setForm((previous) => ({ ...previous, [key]: value }))
+  function returnWithToast(to: string, message: string, tone: ToastProps['tone']) {
+    const toast: ToastProps = { message, tone, expiresAt: Date.now() + 3000 }
+    navigate(to, { state: { toast } })
+  }
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy || imageStatus.busy || positions.loading) return
@@ -92,13 +97,16 @@ export function ItemForm({
         ? await api.updateItem(item.id, input)
         : await api.createItem(input)
       if (initialShelfId) {
-        navigate(`/shelves/${saved.shelfId}`, {
-          state: { outcome: item ? 'updated' : 'success', itemName: saved.name },
-        })
+        const message = item
+          ? `Item “${saved.name}” updated.`
+          : `Item “${saved.name}” added to the shelf.`
+        returnWithToast(`/shelves/${saved.shelfId}`, message, 'success')
       } else {
-        navigate(profileItemsPath, {
-          state: { message: `“${saved.name}” added to your collection.` },
-        })
+        returnWithToast(
+          profileItemsPath,
+          `“${saved.name}” added to your collection.`,
+          'success',
+        )
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save this item.')
@@ -286,15 +294,13 @@ export function ItemForm({
         <Button
           variant="secondary"
           disabled={busy}
-          onClick={() => {
-            if (initialShelfId) {
-              navigate(`/shelves/${initialShelfId}`, {
-                state: { outcome: 'cancel' },
-              })
-            } else {
-              navigate(profileItemsPath)
-            }
-          }}
+          onClick={() =>
+            returnWithToast(
+              initialShelfId ? `/shelves/${initialShelfId}` : profileItemsPath,
+              'Changes canceled. No item was saved.',
+              'neutral',
+            )
+          }
         >
           Cancel
         </Button>

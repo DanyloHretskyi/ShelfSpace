@@ -209,6 +209,11 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await fill('Name *', 'Canceled profile draft')
         await submit('Cancel')
         assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
+        const cancelToast = canvas.getByRole('status')
+        assert.ok(cancelToast.classList.contains('toast-neutral'))
+        assert.ok(
+          within(cancelToast).getByText('Changes canceled. No item was saved.'),
+        )
         assert.equal(
           canvas.queryByRole('link', { name: /Canceled profile draft/ }),
           null,
@@ -237,7 +242,14 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         await submit('Save item')
         assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
-        assert.ok(canvas.getByText('“Quick profile item” added to your collection.'))
+        const savedMessage = '“Quick profile item” added to your collection.'
+        const successToast = canvas.getByRole('status')
+        assert.ok(successToast.classList.contains('toast-success'))
+        assert.ok(within(successToast).getByText(savedMessage))
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 3000))
+        })
+        assert.equal(canvas.queryByText(savedMessage), null)
         await link(/Quick profile item —/)
         assert.equal(
           canvas
@@ -248,7 +260,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       },
     )
     await t.test(
-      'empty submit stays on form; cancel does not save',
+      'empty submit stays on form and cancel shows a temporary neutral message',
       async () => {
         // The retained all-shelves route is available when explicitly opened.
         await act(async () => {
@@ -266,14 +278,32 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         await fill('Name *', 'Unsaved draft')
         await submit('Cancel')
-        assert.match(
-          document.body.textContent!,
-          /Changes canceled. No item was saved/,
-        )
+        const cancelMessage = 'Changes canceled. No item was saved.'
+        const toast = canvas.getByRole('status')
+        assert.ok(within(toast).getByText(cancelMessage))
+        assert.ok(toast.classList.contains('toast-neutral'))
+        assert.equal(canvas.queryByRole('alert'), null)
         assert.equal(
           canvas.queryByRole('link', { name: /Unsaved draft/ }),
           null,
         )
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 3000))
+        })
+        assert.equal(canvas.queryByText(cancelMessage), null)
+
+        await link('← Back to profile')
+        await act(async () => {
+          await new Promise<void>((resolve) => {
+            dom.window.addEventListener('popstate', () => resolve(), { once: true })
+            dom.window.history.back()
+          })
+        })
+        assert.equal(
+          dom.window.location.pathname,
+          '/shelves/books',
+        )
+        assert.equal(canvas.queryByText(cancelMessage), null)
       },
     )
     let newShelfId = ''
@@ -316,9 +346,10 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         await submit('Save item')
         assert.equal(dom.window.location.pathname, `/shelves/${newShelfId}`)
-        assert.match(
-          document.body.textContent!,
-          /UX test item.*added to the shelf/,
+        const toast = canvas.getByRole('status')
+        assert.ok(toast.classList.contains('toast-success'))
+        assert.ok(
+          within(toast).getByText('Item “UX test item” added to the shelf.'),
         )
         assert.ok(
           canvas.getByRole('link', { name: /UX test item — Fountain pens/ }),
@@ -332,7 +363,9 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await link('Edit item')
         await select('Position', '')
         await submit('Save changes')
-        assert.match(document.body.textContent!, /UX test item.*updated/)
+        const toast = canvas.getByRole('status')
+        assert.ok(toast.classList.contains('toast-success'))
+        assert.ok(within(toast).getByText('Item “UX test item” updated.'))
         await link('+ Add item')
         await fill('Name *', 'Uploaded item')
         await fill('Description *', 'Local photo.')
