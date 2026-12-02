@@ -23,7 +23,9 @@ async function signedIn() {
 }
 test('wrong credentials leave the session unauthenticated; login and logout work', async () => {
   const api = new InMemoryMockApi()
-  await assert.rejects(api.login(DEMO_EMAIL, 'wrong'), /Authorization/)
+  await assert.rejects(api.login(DEMO_EMAIL, 'wrong'), {
+    message: 'Check your email and password.',
+  })
   assert.equal((await api.getSession()).userId, null)
   assert.equal(
     (await api.login(DEMO_EMAIL.toUpperCase(), DEMO_PASSWORD)).userId,
@@ -51,7 +53,14 @@ test('invalid and unauthorized items are rejected without modifying a shelf; val
 })
 test('registration creates a usable shelf, validates credentials, and rejects duplicate email', async () => {
   const api = new InMemoryMockApi()
-  await assert.rejects(api.register('', 'broken', 'short'))
+  await assert.rejects(api.register('', 'broken', 'short'), {
+    name: 'RegistrationValidationError',
+    fields: {
+      name: 'Enter your name.',
+      email: 'Enter a valid email address.',
+      password: 'Use at least 8 characters.',
+    },
+  })
   const session = await api.register(
     'New collector',
     'new@example.com',
@@ -60,7 +69,10 @@ test('registration creates a usable shelf, validates credentials, and rejects du
   assert.equal((await api.getShelves(session.userId!)).length, 1)
   await assert.rejects(
     api.register('Another', 'NEW@example.com', 'password123'),
-    /registered/,
+    {
+      name: 'RegistrationValidationError',
+      fields: { email: 'This email is already registered.' },
+    },
   )
   const shelf = (await api.getShelves(session.userId!))[0]
   await api.createItem({ ...payload, shelfId: shelf.id })

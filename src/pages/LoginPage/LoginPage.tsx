@@ -2,28 +2,68 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useApi, useSession } from '../../app/providers/contexts'
-import { DEMO_EMAIL, DEMO_PASSWORD } from '../../services/catalog'
+import {
+  MIN_PASSWORD_LENGTH,
+  RegistrationValidationError,
+  validateRegistration,
+} from '../../services/registration'
+import type { RegistrationFieldErrors } from '../../services/registration'
 import { Button, Input, StatusMessage, Text } from '../../ui'
 export function LoginPage() {
   const api = useApi()
   const { user, refresh } = useSession()
   const [register, setRegister] = useState(false)
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [name, setName] = useState('')
+  const [credentials, setCredentials] = useState({
+    name: '',
+    email: '',
+    password: '',
+  })
+  const [fieldErrors, setFieldErrors] = useState<RegistrationFieldErrors>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const { name, email, password } = credentials
   if (user) return <Navigate to="/profile" replace />
-  async function submit(event: FormEvent) {
-    event.preventDefault()
+  function changeMode(nextRegister: boolean) {
+    setRegister(nextRegister)
     setError('')
+    setFieldErrors({})
+  }
+  function changeField(field: keyof typeof credentials, value: string) {
+    setCredentials((previous) => ({ ...previous, [field]: value }))
+    setFieldErrors((previous) =>
+      previous[field] ? { ...previous, [field]: undefined } : previous,
+    )
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    function showFieldErrors(errors: RegistrationFieldErrors) {
+      setFieldErrors(errors)
+      requestAnimationFrame(() => {
+        form.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
+      })
+    }
+    setError('')
+    if (register) {
+      const errors = validateRegistration(name, email, password)
+      if (Object.keys(errors).length) {
+        showFieldErrors(errors)
+        return
+      }
+      setFieldErrors({})
+    }
     setBusy(true)
     try {
       if (register) await api.register(name, email, password)
       else await api.login(email, password)
       await refresh()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Authorization error.')
+      if (register && e instanceof RegistrationValidationError)
+        showFieldErrors(e.fields)
+      else
+        setError(
+          e instanceof Error ? e.message : 'Something went wrong. Try again.',
+        )
     } finally {
       setBusy(false)
     }
@@ -40,7 +80,8 @@ export function LoginPage() {
           </Text>
           <Text muted>
             Create virtual shelves, share your favorite finds, and discover
-            other collections.
+            other collections. Add photos and tags to your items, and save
+            favorites from other collectors.
           </Text>
         </div>
         <div className="stack-small">
@@ -56,20 +97,14 @@ export function LoginPage() {
         <div className="row">
           <Button
             variant={!register ? 'secondary' : 'ghost'}
-            onClick={() => {
-              setRegister(false)
-              setError('')
-            }}
+            onClick={() => changeMode(false)}
             aria-pressed={!register}
           >
             Log in
           </Button>
           <Button
             variant={register ? 'secondary' : 'ghost'}
-            onClick={() => {
-              setRegister(true)
-              setError('')
-            }}
+            onClick={() => changeMode(true)}
             aria-pressed={register}
           >
             Register
@@ -85,7 +120,8 @@ export function LoginPage() {
               autoComplete="name"
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => changeField('name', e.target.value)}
+              error={fieldErrors.name}
             />
           )}
           <Input
@@ -94,8 +130,8 @@ export function LoginPage() {
             autoComplete="email"
             required
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            error={error ? 'Check your account details.' : undefined}
+            onChange={(e) => changeField('email', e.target.value)}
+            error={register ? fieldErrors.email : undefined}
           />
           <Input
             label="Password"
@@ -103,33 +139,21 @@ export function LoginPage() {
             autoComplete={register ? 'new-password' : 'current-password'}
             required
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            hint={register ? 'At least 8 characters.' : undefined}
+            onChange={(e) => changeField('password', e.target.value)}
+            error={register ? fieldErrors.password : undefined}
+            hint={
+              register &&
+              !fieldErrors.password &&
+              password.length < MIN_PASSWORD_LENGTH
+                ? `At least ${MIN_PASSWORD_LENGTH} characters.`
+                : undefined
+            }
           />
           {error && <StatusMessage tone="error">{error}</StatusMessage>}
           <Button type="submit" disabled={busy}>
             {busy ? 'Please wait…' : register ? 'Create account' : 'Log in'}
           </Button>
         </form>
-        <div className="panel stack-small">
-          <Text variant="h3">Try the demo</Text>
-          <Text variant="caption" muted>
-            Email: {DEMO_EMAIL}
-            <br />
-            Password: {DEMO_PASSWORD}
-          </Text>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setRegister(false)
-              setEmail(DEMO_EMAIL)
-              setPassword(DEMO_PASSWORD)
-              setError('')
-            }}
-          >
-            Fill demo credentials
-          </Button>
-        </div>
         <Text variant="caption" muted>
           Learning prototype. Changes last until the page is refreshed.
         </Text>

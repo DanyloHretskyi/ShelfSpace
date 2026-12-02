@@ -3,6 +3,7 @@ import test from 'node:test'
 import { webcrypto } from 'node:crypto'
 import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../src/services/catalog'
 import { sampleImageBase64 } from '../src/stories/fixtures'
 
 test('Lab 2 flow and UX refinements work through the rendered application', async (t) => {
@@ -70,17 +71,42 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
   try {
     await act(async () => root.render(createElement(App)))
     await t.test(
-      'private-route guard, authorization error, and demo login',
+      'private-route guard, invalid credentials, and manual demo login',
       async () => {
         assert.equal(dom.window.location.pathname, '/login')
-        await fill('Email', 'demo@shelfspace.app')
+        assert.ok(canvas.getByRole('heading', { name: 'Welcome back', level: 2 }))
+        assert.ok(
+          canvas.getByRole('heading', { name: /Every object has a story/ }),
+        )
+        assert.ok(
+          canvas.getByText(
+            /Create virtual shelves, share your favorite finds, and discover other collections/,
+          ),
+        )
+        assert.ok(
+          canvas.getByText(
+            /Add photos and tags to your items, and save favorites from other collectors/,
+          ),
+        )
+        assert.equal(canvas.queryByRole('heading', { name: 'Try the demo' }), null)
+        assert.equal(
+          canvas.queryByRole('button', { name: 'Fill demo credentials' }),
+          null,
+        )
+        await fill('Email', DEMO_EMAIL)
         await fill('Password', 'wrong')
         await click(document.querySelector('button[type="submit"]')!)
-        assert.match(
-          canvas.getByRole('alert').textContent!,
-          /Authorization error/,
+        assert.ok(
+          within(canvas.getByRole('alert')).getByText(
+            'Check your email and password.',
+          ),
         )
-        await submit('Fill demo credentials')
+        assert.equal(
+          canvas.getByLabelText('Email').getAttribute('aria-invalid'),
+          'false',
+        )
+        assert.equal(canvas.queryByText('Check your account details.'), null)
+        await fill('Password', DEMO_PASSWORD)
         await click(document.querySelector('button[type="submit"]')!)
         assert.equal(dom.window.location.pathname, '/profile')
         assert.ok(canvas.getByRole('heading', { name: 'Viktor Shchur' }))
@@ -385,6 +411,68 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         await submit('Log out')
         assert.equal(dom.window.location.pathname, '/login')
+      },
+    )
+    await t.test(
+      'registration supports keyboard navigation, validation, and account creation',
+      async () => {
+        const loginMode = canvas.getByRole('button', { name: 'Log in', pressed: true })
+        const registerMode = canvas.getByRole('button', { name: 'Register' })
+        assert.equal(document.activeElement, document.getElementById('main'))
+        await act(async () => user.tab())
+        assert.equal(document.activeElement, loginMode)
+        await act(async () => user.tab())
+        assert.equal(document.activeElement, registerMode)
+        await act(async () => user.keyboard('{Enter}'))
+        assert.ok(
+          canvas.getByRole('heading', {
+            name: 'Start your collection',
+            level: 2,
+          }),
+        )
+        assert.equal(registerMode.getAttribute('aria-pressed'), 'true')
+        const name = canvas.getByLabelText('Name')
+        const email = canvas.getByLabelText('Email')
+        const password = canvas.getByLabelText('Password')
+        await act(async () => user.tab())
+        assert.equal(document.activeElement, name)
+        assert.equal(password.getAttribute('autocomplete'), 'new-password')
+        const assertFieldError = (field: HTMLElement, message: string) => {
+          assert.equal(field.getAttribute('aria-invalid'), 'true')
+          const descriptionId = field.getAttribute('aria-describedby')!
+          assert.equal(document.getElementById(descriptionId)?.textContent, message)
+        }
+        await submit('Create account')
+        assertFieldError(name, 'Enter your name.')
+        assertFieldError(email, 'Enter a valid email address.')
+        assertFieldError(password, 'Use at least 8 characters.')
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+        assert.equal(document.activeElement, name)
+
+        await fill('Name', 'New Collector')
+        await fill('Email', 'a')
+        await fill('Password', 'short')
+        await submit('Create account')
+        assert.equal(dom.window.location.pathname, '/login')
+        assert.equal(name.getAttribute('aria-invalid'), 'false')
+        assertFieldError(email, 'Enter a valid email address.')
+        assertFieldError(password, 'Use at least 8 characters.')
+        assert.equal(canvas.queryByText('At least 8 characters.'), null)
+        assert.equal(canvas.queryByRole('alert'), null)
+
+        await fill('Email', DEMO_EMAIL.toUpperCase())
+        await fill('Password', 'Collector123')
+        await submit('Create account')
+        assert.equal(dom.window.location.pathname, '/login')
+        assertFieldError(email, 'This email is already registered.')
+        assert.equal(password.getAttribute('aria-invalid'), 'false')
+        assert.equal(canvas.queryByRole('alert'), null)
+
+        await fill('Email', 'collector@example.test')
+        assert.equal(email.getAttribute('aria-invalid'), 'false')
+        await submit('Create account')
+        assert.equal(dom.window.location.pathname, '/profile')
+        assert.ok(canvas.getByRole('heading', { name: 'New Collector' }))
       },
     )
   } finally {

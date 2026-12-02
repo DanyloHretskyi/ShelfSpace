@@ -16,6 +16,10 @@ import {
   seedPositions,
 } from './data'
 import { CATEGORIES } from '../catalog'
+import {
+  RegistrationValidationError,
+  validateRegistration,
+} from '../registration'
 
 const copy = <T>(value: T): T => structuredClone(value)
 const id = () => crypto.randomUUID()
@@ -57,22 +61,18 @@ export class InMemoryMockApi implements ShelfSpaceApi {
     const normalized = email.trim().toLowerCase()
     const user = this.users.find((u) => u.email === normalized)
     if (!user || this.credentials.get(normalized) !== password)
-      throw new Error('Authorization error. Check your email and password.')
+      throw new Error('Check your email and password.')
     this.session = { userId: user.id }
     return copy(this.session)
   }
   async register(name: string, email: string, password: string) {
     const normalized = email.trim().toLowerCase()
-    if (
-      !name.trim() ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) ||
-      password.length < 8
-    )
-      throw new Error(
-        'Enter your name, a valid email, and a password of at least 8 characters.',
-      )
+    const errors = validateRegistration(name, normalized, password)
+    if (Object.keys(errors).length) throw new RegistrationValidationError(errors)
     if (this.users.some((u) => u.email === normalized))
-      throw new Error('This email is already registered.')
+      throw new RegistrationValidationError({
+        email: 'This email is already registered.',
+      })
     const userId = id()
     this.users.push({
       id: userId,

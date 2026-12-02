@@ -12,7 +12,7 @@ export const Success: Story = {}
 export const Error: Story = {
   args: {
     tone: 'error',
-    children: 'Authorization error. Check your email and password.',
+    children: 'Check your email and password.',
   },
 }
 export const Warning: Story = {
