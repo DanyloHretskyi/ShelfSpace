@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Item, Shelf } from '../domain/types'
@@ -12,7 +12,6 @@ import {
   Input,
   Select,
   StatusMessage,
-  Text,
   Textarea,
   type ToastProps,
 } from '../ui'
@@ -57,7 +56,6 @@ export function ItemForm({
     busy: false,
     error: '',
   })
-  const errorRef = useRef<HTMLDivElement>(null)
   const positions = useLoad(`positions-${form.shelfId}`, () =>
     form.shelfId ? api.getPositions(form.shelfId) : Promise.resolve([]),
   )
@@ -68,18 +66,23 @@ export function ItemForm({
     showToast(message, tone)
     navigate(to)
   }
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || imageStatus.busy || positions.loading) return
     const next: Record<string, string> = {}
-    for (const key of ['name', 'description', 'category', 'shelfId'] as const)
+    for (const key of ['name', 'shelfId', 'category'] as const)
       if (!form[key].trim()) next[key] = 'This field is required.'
     const imageError = imageStatus.error || validateImage(form.imageUrl)
     if (imageError) next.imageUrl = imageError
     setErrors(next)
     setError('')
     if (Object.keys(next).length) {
-      requestAnimationFrame(() => errorRef.current?.focus())
+      const formElement = event.currentTarget
+      requestAnimationFrame(() => {
+        formElement
+          .querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')
+          ?.focus()
+      })
       return
     }
     setBusy(true)
@@ -117,16 +120,9 @@ export function ItemForm({
     }
   }
   return (
-    <form className="panel form" onSubmit={submit} noValidate>
-      {Object.keys(errors).length > 0 && (
-        <div ref={errorRef} tabIndex={-1}>
-          <StatusMessage tone="error">
-            Check the highlighted fields, then save your item again.
-          </StatusMessage>
-        </div>
-      )}
+    <form className="panel form item-form" onSubmit={submit} noValidate>
       <div className="form-grid">
-        <div className="stack">
+        <div className="form">
           <ImagePicker
             value={form.imageUrl}
             onChange={(value) => change('imageUrl', value)}
@@ -135,9 +131,13 @@ export function ItemForm({
             onStatusChange={setImageStatus}
             disabled={busy}
           />
-          <Text variant="caption" muted>
-            Choose one image source. A local upload never needs a URL.
-          </Text>
+          <Textarea
+            label="Description (optional)"
+            value={form.description}
+            onChange={(e) => change('description', e.target.value)}
+            maxLength={3000}
+            rows={3}
+          />
         </div>
         <div className="form">
           <Input
@@ -146,50 +146,6 @@ export function ItemForm({
             onChange={(e) => change('name', e.target.value)}
             error={errors.name}
             maxLength={120}
-          />
-          <Textarea
-            label="Description *"
-            value={form.description}
-            onChange={(e) => change('description', e.target.value)}
-            error={errors.description}
-            maxLength={3000}
-          />
-          <div className="stack-small">
-            <Select
-              label="Category *"
-              value={form.category}
-              disabled={busy}
-              onChange={(e) => change('category', e.target.value)}
-              error={errors.category}
-            >
-              <option value="">Select a category</option>
-              {categories.map((category) => (
-                <option key={category}>{category}</option>
-              ))}
-            </Select>
-            <InlineCreate
-              label="+ Add custom category"
-              disabled={busy}
-              fields={[
-                {
-                  key: 'name',
-                  label: 'Category name',
-                  required: true,
-                  maxLength: 60,
-                },
-              ]}
-              onCreate={async (values) => {
-                const category = await api.createCategory(values.name)
-                setCategories((previous) => [...previous, category])
-                change('category', category)
-              }}
-            />
-          </div>
-          <Input
-            label="Tags"
-            value={form.tags}
-            onChange={(e) => change('tags', e.target.value)}
-            hint="Separate tags with commas."
           />
           <div className="stack-small">
             <Select
@@ -228,6 +184,43 @@ export function ItemForm({
               }}
             />
           </div>
+          <div className="stack-small">
+            <Select
+              label="Category *"
+              value={form.category}
+              disabled={busy}
+              onChange={(e) => change('category', e.target.value)}
+              error={errors.category}
+            >
+              <option value="">Select a category</option>
+              {categories.map((category) => (
+                <option key={category}>{category}</option>
+              ))}
+            </Select>
+            <InlineCreate
+              label="+ Add custom category"
+              disabled={busy}
+              fields={[
+                {
+                  key: 'name',
+                  label: 'Category name',
+                  required: true,
+                  maxLength: 60,
+                },
+              ]}
+              onCreate={async (values) => {
+                const category = await api.createCategory(values.name)
+                setCategories((previous) => [...previous, category])
+                change('category', category)
+              }}
+            />
+          </div>
+          <Input
+            label="Tags"
+            value={form.tags}
+            onChange={(e) => change('tags', e.target.value)}
+            hint="Separate tags with commas."
+          />
           <div className="stack-small">
             <Select
               label="Position"

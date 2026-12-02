@@ -102,7 +102,9 @@ export function ItemDetailsPage() {
                   </Text>
                 </div>
                 <Text variant="h1">{data.item.name}</Text>
-                <Text>{data.item.description}</Text>
+                {data.item.description?.trim() && (
+                  <Text>{data.item.description}</Text>
+                )}
                 {data.item.tags.length > 0 && (
                   <ul className="item-tags row" role="list" aria-label="Tags">
                     {data.item.tags.map((tag) => (

@@ -51,6 +51,26 @@ test('invalid and unauthorized items are rejected without modifying a shelf; val
   assert.equal((await api.getItem(item.id))?.name, payload.name)
   assert.equal((await new InMemoryMockApi().getItems('books')).length, before)
 })
+test('items can omit, add, and clear their description', async () => {
+  const api = await signedIn()
+  const { description, ...requiredFields } = payload
+  const item = await api.createItem(requiredFields)
+  assert.equal(item.description, '')
+
+  const described = await api.updateItem(item.id, {
+    ...requiredFields,
+    description,
+  })
+  assert.equal(described.description, description)
+  const edited = await api.updateItem(item.id, {
+    ...requiredFields,
+    name: 'Renamed book',
+  })
+  assert.equal(edited.description, description)
+
+  await api.updateItem(item.id, { ...requiredFields, description: '  ' })
+  assert.equal((await api.getItem(item.id))?.description, '')
+})
 test('registration creates a usable shelf, validates credentials, and rejects duplicate email', async () => {
   const api = new InMemoryMockApi()
   await assert.rejects(api.register('', 'broken', 'short'), {

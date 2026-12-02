@@ -266,7 +266,6 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submit('Image URL')
         await fill('Image URL', '/images/books.svg')
         await fill('Name *', 'Quick profile item')
-        await fill('Description *', 'Added from the profile.')
         await select('Category *', 'Books & Comics')
         await submit('Save item')
         assert.equal(dom.window.location.pathname, '/profile/items/add')
@@ -298,7 +297,9 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           canvas.getByRole('group', { name: 'Actions for Quick profile item' }),
         )
         await click(actions.getByRole('link', { name: 'Edit Quick profile item' }))
-        await fill('Description *', 'Edited from the profile.')
+        const description = canvas.getByLabelText('Description (optional)')
+        assert.equal((description as HTMLTextAreaElement).value, '')
+        await fill('Description (optional)', 'Edited from the profile.')
         await submit('Save changes')
         assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
         assert.ok(
@@ -344,7 +345,6 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submit('Image URL')
         await fill('Image URL', '/images/books.svg')
         await fill('Name *', 'Shelf actions item')
-        await fill('Description *', 'An item for checking shelf actions.')
         await select('Category *', 'Books & Comics')
         await submit('Save item')
         const actions = within(
@@ -369,13 +369,20 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
 
         await link('Profile')
         await submit(/^Items ·/)
-        await submit('Delete The Forest Song')
+        await link('+ Add new item')
+        await submit('Image URL')
+        await fill('Image URL', '/images/books.svg')
+        await fill('Name *', 'Profile actions item')
+        await select('Shelf *', 'books')
+        await select('Category *', 'Books & Comics')
+        await submit('Save item')
+        await submit('Delete Profile actions item')
         await click(within(canvas.getByRole('dialog')).getByRole('button', { name: 'Delete item' }))
         assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
-        assert.equal(canvas.queryByRole('link', { name: /The Forest Song —/ }), null)
+        assert.equal(canvas.queryByRole('link', { name: /Profile actions item —/ }), null)
         const toast = canvas.getByRole('status')
         assert.ok(toast.classList.contains('toast-success'))
-        assert.ok(within(toast).getByText('Item “The Forest Song” deleted.'))
+        assert.ok(within(toast).getByText('Item “Profile actions item” deleted.'))
         assert.equal(document.activeElement, canvas.getByRole('button', { name: /^Items ·/ }))
       },
     )
@@ -391,11 +398,20 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await link('Stories on paper Items: 2')
         await link('+ Add item')
         await submit('Save item')
-        assert.match(canvas.getByRole('alert').textContent!, /highlighted/)
+        assert.equal(canvas.queryByRole('alert'), null)
+        for (const label of ['Choose image file', 'Name *', 'Category *']) {
+          const field = canvas.getByLabelText(label)
+          assert.equal(field.getAttribute('aria-invalid'), 'true')
+          assert.ok(document.getElementById(field.getAttribute('aria-describedby')!))
+        }
         assert.equal(
-          document.querySelectorAll('[aria-invalid="true"]').length,
-          4,
+          canvas.getByLabelText('Description (optional)').getAttribute('aria-invalid'),
+          'false',
         )
+        await act(async () => {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+        })
+        assert.equal(document.activeElement, canvas.getByLabelText('Choose image file'))
         await fill('Name *', 'Unsaved draft')
         await submit('Cancel')
         const cancelMessage = 'Changes canceled. No item was saved.'
@@ -436,7 +452,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.ok(canvas.getByAltText('Item image preview'))
         assert.equal(canvas.queryByLabelText('Choose image file'), null)
         await fill('Name *', 'UX test item')
-        await fill('Description *', 'A favorite find.')
+        await fill('Description (optional)', 'A favorite find.')
         await submit('+ Create new shelf')
         await fill('Shelf name *', 'UX test shelf')
         await submit('Create')
@@ -488,7 +504,6 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.ok(within(toast).getByText('Item “UX test item” updated.'))
         await link('+ Add item')
         await fill('Name *', 'Uploaded item')
-        await fill('Description *', 'Local photo.')
         await select('Category *', 'Books & Comics')
         const file = new dom.window.File(
           [Buffer.from(sampleImageBase64, 'base64')],
@@ -533,6 +548,8 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           /Uploaded item/,
         )
         await link(/Uploaded item —/)
+        const itemHeading = canvas.getByRole('heading', { name: 'Uploaded item' })
+        assert.equal(itemHeading.parentElement?.querySelector(':scope > p'), null)
         const breadcrumb = within(
           canvas.getByRole('navigation', { name: 'Breadcrumb' }),
         )

@@ -9,8 +9,8 @@ import type {
 
 export type CreateItemInput = Omit<
   Item,
-  'id' | 'ownerId' | 'createdAt' | 'order'
->
+  'id' | 'ownerId' | 'createdAt' | 'order' | 'description'
+> & { description?: string }
 export type CreateShelfInput = Pick<Shelf, 'title' | 'description'>
 export type CreatePositionInput = Pick<ShelfPosition, 'code' | 'label'>
 export type ProfileInput = Pick<

@@ -197,6 +197,7 @@ export class InMemoryMockApi implements ShelfSpaceApi {
     const item = {
       ...copy(input),
       name: input.name.trim(),
+      description: input.description?.trim() ?? '',
       id: id(),
       ownerId: userId,
       order: this.items.filter((i) => i.shelfId === input.shelfId).length,
@@ -208,7 +209,7 @@ export class InMemoryMockApi implements ShelfSpaceApi {
   private validateItem(input: CreateItemInput) {
     this.ownShelf(input.shelfId)
     if (
-      ![input.imageUrl, input.name, input.description, input.category].every(
+      ![input.imageUrl, input.name, input.category].every(
         (v) => typeof v === 'string' && v.trim(),
       )
     )
@@ -233,7 +234,11 @@ export class InMemoryMockApi implements ShelfSpaceApi {
       previousShelf === input.shelfId
         ? item.order
         : this.items.filter((i) => i.shelfId === input.shelfId).length
-    Object.assign(item, copy(input), { name: input.name.trim(), order })
+    Object.assign(item, copy(input), {
+      name: input.name.trim(),
+      description: input.description?.trim() ?? item.description,
+      order,
+    })
     if (previousShelf !== item.shelfId) this.normalizeOrder(previousShelf)
     return copy(item)
   }
