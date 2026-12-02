@@ -44,31 +44,33 @@ export function ProfilePage() {
             className="panel profile-content stack"
             aria-label="Profile collection"
           >
-            <div
-              className="row"
-              role="group"
-              aria-label="Profile collection view"
-            >
-              <Button
-                variant="ghost"
-                aria-pressed={view === 'shelves'}
-                onClick={() => setView('shelves')}
+            <div className="profile-collection-controls row">
+              <div
+                className="row"
+                role="group"
+                aria-label="Profile collection view"
               >
-                Shelves · {shelves.length}
-              </Button>
-              <Button
-                variant="ghost"
-                aria-pressed={view === 'items'}
-                onClick={() => setView('items')}
-              >
-                Items · {items.length}
-              </Button>
+                <Button
+                  variant="ghost"
+                  aria-pressed={view === 'shelves'}
+                  onClick={() => setView('shelves')}
+                >
+                  Shelves · {shelves.length}
+                </Button>
+                <Button
+                  variant="ghost"
+                  aria-pressed={view === 'items'}
+                  onClick={() => setView('items')}
+                >
+                  Items · {items.length}
+                </Button>
+              </div>
+              {view === 'shelves' && (
+                <ShelfCreate
+                  onCreated={(shelf) => navigate(`/shelves/${shelf.id}`)}
+                />
+              )}
             </div>
-            {view === 'shelves' && (
-              <ShelfCreate
-                onCreated={(shelf) => navigate(`/shelves/${shelf.id}`)}
-              />
-            )}
             {view === 'shelves' ? (
               shelves.length ? (
                 <ShelvesGrid shelves={shelves} items={items} />

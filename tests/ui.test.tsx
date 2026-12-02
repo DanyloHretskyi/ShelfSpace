@@ -150,7 +150,25 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
             .getAttribute('aria-pressed'),
           'true',
         )
-        await submit('+ Create new shelf')
+        const viewControls = canvas.getByRole('group', {
+          name: 'Profile collection view',
+        })
+        const createShelf = canvas.getByRole('button', {
+          name: '+ Create new shelf',
+        })
+        assert.ok(
+          viewControls.closest('.profile-collection-controls')?.contains(createShelf),
+        )
+        await click(createShelf)
+        assert.equal(createShelf.getAttribute('aria-expanded'), 'true')
+        assert.equal(
+          document.activeElement,
+          canvas.getByLabelText('Shelf name *'),
+        )
+        await act(async () => user.keyboard('{Escape}'))
+        assert.equal(createShelf.getAttribute('aria-expanded'), 'false')
+        assert.equal(document.activeElement, createShelf)
+        await click(createShelf)
         await fill('Shelf name *', 'Created from profile')
         await submit('Create')
         assert.ok(canvas.getByRole('heading', { name: 'Created from profile' }))
