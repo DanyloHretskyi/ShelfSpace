@@ -129,6 +129,50 @@ test('saved items, follow counts, reactions, and comments toggle correctly and a
   await api.register('New user', 'other@example.com', 'password123')
   assert.deepEqual(await api.getSaved(), [])
 })
+test('followers, following, and counts agree across accounts and repeated requests', async () => {
+  const api = new InMemoryMockApi()
+  const before = (await api.getFollowers('olena')).length
+  await assert.rejects(api.setFollowing('olena', true), /Log in/)
+  const { userId } = await api.register(
+    'New collector',
+    'follower@example.test',
+    'password123',
+  )
+  assert.ok(userId)
+  assert.deepEqual(await api.getFollowing(userId), [])
+  assert.deepEqual(await api.getFollowers(userId), [])
+  await assert.rejects(api.setFollowing(userId, true), /cannot follow/)
+  await assert.rejects(api.setFollowing('unknown', true), /cannot follow/)
+
+  await api.setFollowing('olena', true)
+  await api.setFollowing('olena', true)
+  assert.equal(await api.isFollowing('olena'), true)
+  assert.deepEqual((await api.getFollowing(userId)).map((user) => user.id), [
+    'olena',
+  ])
+
+  await api.login(DEMO_EMAIL, DEMO_PASSWORD)
+  const followers = await api.getFollowers('olena')
+  assert.equal(followers.length, before + 1)
+  assert.deepEqual(followers.find((user) => user.id === userId), {
+    id: userId,
+    name: 'New collector',
+    avatarUrl: '',
+  })
+  assert.equal((await api.getUser('olena'))?.followerCount, followers.length)
+  assert.equal(
+    (await api.search({ keyword: 'Viktor' })).users[0]?.followerCount,
+    followers.length,
+  )
+  assert.equal(await api.isFollowing(userId), false)
+
+  await api.login('follower@example.test', 'password123')
+  await api.setFollowing('olena', false)
+  await api.setFollowing('olena', false)
+  assert.equal(await api.isFollowing('olena'), false)
+  assert.deepEqual(await api.getFollowing(userId), [])
+  assert.equal((await api.getFollowers('olena')).length, before)
+})
 test('only the item owner can delete it and the shelf order stays contiguous', async () => {
   const api = new InMemoryMockApi()
   await assert.rejects(api.deleteItem('hobbit'), /Log in/)
@@ -193,6 +237,10 @@ test('future HTTP adapter encodes routes, sends JSON, handles no-content and fai
     })
     await api.getShelf('a/b')
     assert.equal(calls[1].url, '/api/shelves/a%2Fb')
+    await api.getFollowers('a/b')
+    assert.equal(calls.at(-1)?.url, '/api/users/a%2Fb/followers')
+    await api.getFollowing('a/b')
+    assert.equal(calls.at(-1)?.url, '/api/users/a%2Fb/followed-users')
     globalThis.fetch = async (input, init) => {
       calls.push({ url: String(input), init })
       return new Response(null, { status: 204 })
@@ -200,6 +248,12 @@ test('future HTTP adapter encodes routes, sends JSON, handles no-content and fai
     await api.logout()
     assert.equal(await api.deleteItem('a/b'), undefined)
     assert.equal(calls.at(-1)?.url, '/api/items/a%2Fb')
+    assert.equal(calls.at(-1)?.init?.method, 'DELETE')
+    await api.setFollowing('a/b', true)
+    assert.equal(calls.at(-1)?.url, '/api/users/a%2Fb/follow')
+    assert.equal(calls.at(-1)?.init?.method, 'PUT')
+    await api.setFollowing('a/b', false)
+    assert.equal(calls.at(-1)?.url, '/api/users/a%2Fb/follow')
     assert.equal(calls.at(-1)?.init?.method, 'DELETE')
     globalThis.fetch = async () => new Response(null, { status: 500 })
     await assert.rejects(api.getItems(), /500/)

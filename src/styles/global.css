@@ -256,6 +256,22 @@ p {
 .profile-content {
   gap: var(--space-4);
 }
+.profile-connections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: var(--space-3);
+}
+.profile-connections > .panel {
+  padding: var(--space-3);
+}
+.profile-connections .profile-preview {
+  block-size: 100%;
+  overflow-wrap: anywhere;
+}
+.profile-connections .profile-preview > div {
+  min-width: 0;
+}
 .profile-collection-controls > .inline-create {
   display: contents;
 }

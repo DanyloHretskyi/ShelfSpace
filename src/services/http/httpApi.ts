@@ -7,6 +7,7 @@ import type {
   User,
 } from '../../domain/types'
 import type {
+  CollectorSummary,
   CreateItemInput,
   ProfileInput,
   SearchQuery,
@@ -132,8 +133,24 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
   getSocialState(id: string) {
     return this.request<SocialState>(`/items/${encodeURIComponent(id)}/social`)
   }
+  getFollowers(id: string) {
+    return this.request<CollectorSummary[]>(
+      `/users/${encodeURIComponent(id)}/followers`,
+    )
+  }
+  getFollowing(id: string) {
+    return this.request<CollectorSummary[]>(
+      `/users/${encodeURIComponent(id)}/followed-users`,
+    )
+  }
   isFollowing(id: string) {
     return this.request<boolean>(`/users/${encodeURIComponent(id)}/following`)
+  }
+  setFollowing(id: string, following: boolean) {
+    return this.request<void>(
+      `/users/${encodeURIComponent(id)}/follow`,
+      following ? 'PUT' : 'DELETE',
+    )
   }
   toggleSaved(id: string) {
     return this.request<boolean>(

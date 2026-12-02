@@ -1,34 +1,55 @@
 import { useState } from 'react'
-import { Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useParams } from 'react-router-dom'
 import { useApi, useSession, useToast } from '../../app/providers/contexts'
 import { useLoad } from '../../app/useLoad'
-import { Button, EmptyState, ProfileHeader } from '../../ui'
-import { ItemsGrid, LoadBoundary, NotFound, ShelvesGrid } from '../shared'
+import { useProfileView } from '../../app/useProfileView'
+import type { User } from '../../domain/types'
+import { Button, ProfileHeader } from '../../ui'
+import { ProfileCollection } from '../ProfileCollection'
+import { LoadBoundary, NotFound } from '../shared'
 export function UserProfilePage() {
   const { userId = '' } = useParams()
   const api = useApi()
   const { user: me } = useSession()
   const showToast = useToast()
   const [busy, setBusy] = useState(false)
-  const [params, setParams] = useSearchParams()
-  const view = params.get('tab') === 'items' ? 'items' : 'shelves'
-  const setView = (tab: 'shelves' | 'items') =>
-    setParams({ tab }, { replace: true })
-  const state = useLoad(`user-${userId}`, async () => ({
-    user: await api.getUser(userId),
-    shelves: await api.getShelves(userId),
-    items: (await api.getItems()).filter((item) => item.ownerId === userId),
-    following: await api.isFollowing(userId),
-  }))
-  if (userId === me?.id) return <Navigate to="/profile" replace />
-  async function follow() {
+  const { search } = useLocation()
+  const { view, setView } = useProfileView()
+  const state = useLoad(`user-${userId}-${me?.id}`, async () => {
+    const user = await api.getUser(userId)
+    if (!user) return null
+    const [shelves, items, followers, following, isFollowing] = await Promise.all([
+      api.getShelves(userId),
+      api.getItems(),
+      api.getFollowers(userId),
+      api.getFollowing(userId),
+      api.isFollowing(userId),
+    ])
+    return {
+      user,
+      shelves,
+      items: items.filter((item) => item.ownerId === userId),
+      followers,
+      following,
+      isFollowing,
+    }
+  })
+
+  if (userId === me?.id) return <Navigate to={`/profile${search}`} replace />
+
+  async function follow(profile: User, active: boolean) {
+    if (busy) return
     setBusy(true)
     try {
-      await api.toggleFollow(userId)
+      await api.setFollowing(profile.id, active)
       state.reload()
+      showToast(
+        active ? `Following ${profile.name}.` : `Unfollowed ${profile.name}.`,
+        'success',
+      )
     } catch (e) {
       showToast(
-        e instanceof Error ? e.message : 'Could not update your follow.',
+        e instanceof Error ? e.message : 'Could not update your subscription.',
         'error',
       )
     } finally {
@@ -37,71 +58,40 @@ export function UserProfilePage() {
   }
   return (
     <LoadBoundary state={state}>
-      {({ user, shelves, items, following }) =>
-        !user ? (
-          <NotFound title="Collector not found" />
-        ) : (
+      {(data) => {
+        if (!data) return <NotFound title="Collector not found" />
+        const { user, shelves, items, followers, following, isFollowing } = data
+        return (
           <div className="stack">
             <ProfileHeader
-              user={user}
+              user={{ ...user, followerCount: followers.length }}
               shelfCount={shelves.length}
               itemCount={items.length}
               action={
                 <Button
-                  variant={following ? 'secondary' : 'primary'}
+                  variant={isFollowing ? 'secondary' : 'primary'}
                   disabled={busy}
-                  aria-pressed={following}
-                  onClick={follow}
+                  aria-pressed={isFollowing}
+                  title={isFollowing ? 'Unfollow' : 'Follow'}
+                  onClick={() => void follow(user, !isFollowing)}
                 >
-                  {following ? 'Following' : 'Follow'}
+                  {isFollowing ? 'Following' : 'Follow'}
                 </Button>
               }
             />
-            <section
-              className="panel profile-content stack"
-              aria-label="Profile collection"
-            >
-              <div
-                className="row"
-                role="group"
-                aria-label="Profile collection view"
-              >
-                <Button
-                  variant="ghost"
-                  aria-pressed={view === 'shelves'}
-                  onClick={() => setView('shelves')}
-                >
-                  Shelves · {shelves.length}
-                </Button>
-                <Button
-                  variant="ghost"
-                  aria-pressed={view === 'items'}
-                  onClick={() => setView('items')}
-                >
-                  Items · {items.length}
-                </Button>
-              </div>
-              {view === 'shelves' ? (
-                shelves.length ? (
-                  <ShelvesGrid shelves={shelves} items={items} />
-                ) : (
-                  <EmptyState
-                    title="A collection in the making"
-                    description="This collector has no shelves yet."
-                  />
-                )
-              ) : items.length ? (
-                <ItemsGrid items={items} users={[user]} visual />
-              ) : (
-                <EmptyState
-                  title="No items yet"
-                  description="This collector's finds will appear here."
-                />
-              )}
-            </section>
+            <ProfileCollection
+              profile={user}
+              viewerId={me!.id}
+              shelves={shelves}
+              items={items}
+              followers={followers}
+              following={following}
+              view={view}
+              onViewChange={setView}
+            />
           </div>
         )
-      }
+      }}
     </LoadBoundary>
   )
 }

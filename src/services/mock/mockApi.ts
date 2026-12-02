@@ -1,4 +1,4 @@
-import type { Comment, Item, Session } from '../../domain/types'
+import type { Comment, Item, Session, User } from '../../domain/types'
 import type {
   CreateItemInput,
   ProfileInput,
@@ -10,6 +10,7 @@ import type {
 import {
   demoCredentials,
   seedComments,
+  seedFollows,
   seedItems,
   seedShelves,
   seedUsers,
@@ -38,7 +39,9 @@ export class InMemoryMockApi implements ShelfSpaceApi {
   private saved = new Map<string, Set<string>>([
     ['olena', new Set(['coltrane', 'camera'])],
   ])
-  private follows = new Map<string, Set<string>>()
+  private follows = new Map<string, Set<string>>(
+    seedFollows.map(([userId, following]) => [userId, new Set(following)]),
+  )
   private reactions = new Map<string, Set<string>>()
   private me() {
     if (!this.session.userId) throw new Error('Log in to your account.')
@@ -81,7 +84,6 @@ export class InMemoryMockApi implements ShelfSpaceApi {
       avatarUrl: '',
       bio: '',
       interests: [],
-      followerCount: 0,
     })
     this.credentials.set(normalized, password)
     this.shelves.push({
@@ -101,14 +103,15 @@ export class InMemoryMockApi implements ShelfSpaceApi {
     return copy(this.session)
   }
   async getUser(userId: string) {
-    return copy(this.users.find((u) => u.id === userId))
+    const user = this.users.find((entry) => entry.id === userId)
+    return user && copy(this.withFollowerCount(user))
   }
   async updateProfile(input: ProfileInput) {
     const userId = this.me()
     if (!input.name.trim()) throw new Error('Enter your name.')
     const user = this.users.find((u) => u.id === userId)!
     Object.assign(user, copy(input), { name: input.name.trim() })
-    return copy(user)
+    return copy(this.withFollowerCount(user))
   }
   async getShelves(ownerId?: string) {
     return copy(this.shelves.filter((s) => !ownerId || s.ownerId === ownerId))
@@ -301,11 +304,13 @@ export class InMemoryMockApi implements ShelfSpaceApi {
           match([s.title, s.description]) &&
           (!filtered || items.some((i) => i.shelfId === s.id)),
       ),
-      users: this.users.filter(
-        (u) =>
-          match([u.name, u.bio, ...u.interests]) &&
-          (!filtered || items.some((i) => i.ownerId === u.id)),
-      ),
+      users: this.users
+        .filter(
+          (u) =>
+            match([u.name, u.bio, ...u.interests]) &&
+            (!filtered || items.some((i) => i.ownerId === u.id)),
+        )
+        .map((user) => this.withFollowerCount(user)),
     })
   }
   async getSaved() {
@@ -322,21 +327,51 @@ export class InMemoryMockApi implements ShelfSpaceApi {
       reactionCount: this.reactions.get(itemId)?.size ?? 0,
     }
   }
-  async isFollowing(userId: string) {
-    return Boolean(this.follows.get(this.session.userId ?? '')?.has(userId))
-  }
   async toggleSaved(itemId: string) {
     const userId = this.me()
     this.item(itemId)
     return this.toggle(this.saved, userId, itemId)
   }
-  async toggleFollow(userId: string) {
-    const me = this.me()
-    const user = this.users.find((u) => u.id === userId)
-    if (!user || userId === me)
+  private followerIds(userId: string) {
+    const followers = new Set<string>()
+    for (const [followerId, following] of this.follows) {
+      if (following.has(userId)) followers.add(followerId)
+    }
+    return followers
+  }
+  private withFollowerCount(user: Omit<User, 'followerCount'>): User {
+    return { ...user, followerCount: this.followerIds(user.id).size }
+  }
+  private collectorSummaries(ids: ReadonlySet<string> | undefined) {
+    return this.users
+      .filter((user) => ids?.has(user.id))
+      .map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl }))
+  }
+  async getFollowers(userId: string) {
+    return this.collectorSummaries(this.followerIds(userId))
+  }
+  async getFollowing(userId: string) {
+    return this.collectorSummaries(this.follows.get(userId))
+  }
+  async isFollowing(userId: string) {
+    return this.follows.get(this.session.userId ?? '')?.has(userId) ?? false
+  }
+  private updateFollow(followerId: string, userId: string, active: boolean) {
+    if (userId === followerId || !this.users.some((user) => user.id === userId))
       throw new Error('You cannot follow this profile.')
-    const active = this.toggle(this.follows, me, userId)
-    user.followerCount += active ? 1 : -1
+
+    const following = this.follows.get(followerId) ?? new Set<string>()
+    if (active) following.add(userId)
+    else following.delete(userId)
+    this.follows.set(followerId, following)
+  }
+  async setFollowing(userId: string, active: boolean) {
+    this.updateFollow(this.me(), userId, active)
+  }
+  async toggleFollow(userId: string) {
+    const followerId = this.me()
+    const active = !this.follows.get(followerId)?.has(userId)
+    this.updateFollow(followerId, userId, active)
     return active
   }
   async toggleReaction(itemId: string) {

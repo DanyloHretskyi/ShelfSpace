@@ -32,6 +32,8 @@ export interface SocialState {
   reacted: boolean
   reactionCount: number
 }
+export type CollectorSummary = Pick<User, 'id' | 'name' | 'avatarUrl'>
+
 export interface ShelfSpaceApi {
   login(email: string, password: string): Promise<Session>
   register(name: string, email: string, password: string): Promise<Session>
@@ -58,7 +60,10 @@ export interface ShelfSpaceApi {
   search(query: SearchQuery): Promise<SearchResults>
   getSaved(): Promise<Item[]>
   getSocialState(itemId: string): Promise<SocialState>
+  getFollowers(userId: string): Promise<CollectorSummary[]>
+  getFollowing(userId: string): Promise<CollectorSummary[]>
   isFollowing(userId: string): Promise<boolean>
+  setFollowing(userId: string, following: boolean): Promise<void>
   toggleSaved(itemId: string): Promise<boolean>
   toggleFollow(userId: string): Promise<boolean>
   toggleReaction(itemId: string): Promise<boolean>

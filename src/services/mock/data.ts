@@ -11,7 +11,7 @@ export const demoCredentials = {
   password: 'ShelfSpace123',
 }
 // Local illustrations keep this prototype independent of external image services.
-export const seedUsers: User[] = [
+export const seedUsers: Omit<User, 'followerCount'>[] = [
   {
     id: 'olena',
     name: 'Viktor Shchur',
@@ -19,7 +19,6 @@ export const seedUsers: User[] = [
     avatarUrl: '',
     bio: 'Collecting things with a story: old editions, warm vinyl sounds, and small worlds on my shelves.',
     interests: ['Books & Comics', 'Vinyl', 'Vintage'],
-    followerCount: 128,
   },
   {
     id: 'marko',
@@ -28,7 +27,6 @@ export const seedUsers: User[] = [
     avatarUrl: '',
     bio: 'Music on vinyl. Stories in the details.',
     interests: ['Memorabilia', 'Figures & Collectibles'],
-    followerCount: 86,
   },
   {
     id: 'sofia',
@@ -37,9 +35,14 @@ export const seedUsers: User[] = [
     avatarUrl: '',
     bio: 'Paper treasures and objects from the last century.',
     interests: ['Books & Comics', 'Memorabilia'],
-    followerCount: 204,
   },
 ]
+export const seedFollows: [string, string[]][] = [
+  ['olena', ['sofia']],
+  ['marko', ['olena']],
+  ['sofia', ['marko']],
+]
+
 export const seedShelves: Shelf[] = [
   {
     id: 'books',
