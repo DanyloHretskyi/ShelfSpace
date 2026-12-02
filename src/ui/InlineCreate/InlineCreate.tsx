@@ -26,6 +26,12 @@ export function InlineCreate({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
+
+  function cancel() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
   async function create() {
     if (busy) return
     if (fields.some((f) => f.required && !values[f.key]?.trim())) {
@@ -50,7 +56,16 @@ export function InlineCreate({
     }
   }
   return (
-    <div className="inline-create">
+    <div
+      className="inline-create"
+      onKeyDown={(event) => {
+        if (!open || event.key !== 'Escape' || event.nativeEvent.isComposing)
+          return
+        event.preventDefault()
+        event.stopPropagation()
+        if (!busy && !event.repeat) cancel()
+      }}
+    >
       <Button
         ref={trigger}
         variant="ghost"
@@ -73,12 +88,6 @@ export function InlineCreate({
               e.preventDefault()
               e.stopPropagation()
               void create()
-            }
-            if (e.key === 'Escape' && !busy) {
-              e.preventDefault()
-              e.stopPropagation()
-              setOpen(false)
-              trigger.current?.focus()
             }
           }}
         >
@@ -108,10 +117,8 @@ export function InlineCreate({
             <Button
               variant="secondary"
               disabled={busy}
-              onClick={() => {
-                setOpen(false)
-                trigger.current?.focus()
-              }}
+              onClick={cancel}
+              aria-keyshortcuts="Escape"
             >
               Cancel
             </Button>

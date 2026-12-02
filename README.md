@@ -28,7 +28,7 @@ npm run dev
 
 Open the URL printed by Vite, normally <http://localhost:5173>.
 
-Demo account: `demo@shelfspace.app` / `ShelfSpace123`. The login screen can fill these demo credentials for you.
+You can sign in with the demo account `demo@shelfspace.app` using the password `ShelfSpace123`.
 
 ## Run Storybook
 

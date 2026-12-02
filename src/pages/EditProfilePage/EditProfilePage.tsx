@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApi, useSession } from '../../app/providers/contexts'
+import { useApi, useSession, useToast } from '../../app/providers/contexts'
+import { useCancelOnEscape } from '../../app/useCancelOnEscape'
 import {
   Button,
-  ButtonLink,
   ImagePicker,
   Input,
   StatusMessage,
@@ -17,6 +17,7 @@ export function EditProfilePage() {
   const api = useApi()
   const { user, refresh } = useSession()
   const navigate = useNavigate()
+  const showToast = useToast()
   const [name, setName] = useState(user!.name)
   const [bio, setBio] = useState(user!.bio)
   const [avatarUrl, setAvatarUrl] = useState(user!.avatarUrl)
@@ -27,6 +28,12 @@ export function EditProfilePage() {
     busy: false,
     error: '',
   })
+  useCancelOnEscape(cancel, busy)
+
+  function cancel() {
+    navigate('/profile')
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy || imageStatus.busy) return
@@ -50,7 +57,8 @@ export function EditProfilePage() {
           .filter(Boolean),
       })
       await refresh()
-      navigate('/profile', { state: { message: 'Profile updated.' } })
+      showToast('Profile updated.', 'success')
+      navigate('/profile')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save your profile.')
     } finally {
@@ -96,9 +104,14 @@ export function EditProfilePage() {
           <Button disabled={busy || imageStatus.busy} type="submit">
             {busy ? 'Saving…' : 'Save changes'}
           </Button>
-          <ButtonLink to="/profile" variant="secondary">
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={cancel}
+            aria-keyshortcuts="Escape"
+          >
             Cancel
-          </ButtonLink>
+          </Button>
         </div>
       </form>
     </div>

@@ -7,7 +7,6 @@ import { EditProfilePage } from '../pages/EditProfilePage/EditProfilePage'
 import { ShelvesPage } from '../pages/ShelvesPage/ShelvesPage'
 import { ShelfPage } from '../pages/ShelfPage/ShelfPage'
 import { AddItemPage } from '../pages/AddItemPage/AddItemPage'
-import { SavedPage } from '../pages/SavedPage/SavedPage'
 import { ExplorePage } from '../pages/ExplorePage/ExplorePage'
 import { UserProfilePage } from '../pages/UserProfilePage/UserProfilePage'
 import { ItemDetailsPage } from '../pages/ItemDetailsPage/ItemDetailsPage'
@@ -34,10 +33,14 @@ export function AppRoutes() {
       <Route element={<Guard />}>
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/profile/edit" element={<EditProfilePage />} />
+        <Route path="/profile/items/add" element={<AddRoute />} />
         <Route path="/shelves" element={<ShelvesPage />} />
         <Route path="/shelves/:shelfId" element={<ShelfPage />} />
         <Route path="/shelves/:shelfId/add" element={<AddRoute />} />
-        <Route path="/saved" element={<SavedPage />} />
+        <Route
+          path="/saved"
+          element={<Navigate to="/profile?tab=saved" replace />}
+        />
         <Route path="/explore" element={<ExplorePage />} />
         <Route path="/users/:userId" element={<UserProfilePage />} />
         <Route path="/items/:itemId" element={<ItemDetailsPage />} />

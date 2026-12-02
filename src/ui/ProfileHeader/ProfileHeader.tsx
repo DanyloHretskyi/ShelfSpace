@@ -16,12 +16,12 @@ export function ProfileHeader({
 }) {
   return (
     <div className="profile-header">
-      <Avatar name={user.name} src={user.avatarUrl} size={104} />
-      <div className="stack">
-        <div className="profile-name row">
-          <Text variant="h1">{user.name}</Text>
-          {action}
-        </div>
+      <Avatar name={user.name} src={user.avatarUrl} size={64} />
+      <div className="profile-name row">
+        <Text variant="h1">{user.name}</Text>
+        {action}
+      </div>
+      <div className="profile-details stack-small">
         <dl className="profile-stats">
           {[
             [shelfCount, 'shelves'],
@@ -34,12 +34,14 @@ export function ProfileHeader({
             </div>
           ))}
         </dl>
-        <Text>{user.bio || 'A new collection begins here.'}</Text>
-        <div className="row">
-          {user.interests.map((interest) => (
-            <Tag key={interest}>{interest}</Tag>
-          ))}
-        </div>
+        {user.bio.trim() && <Text>{user.bio}</Text>}
+        {user.interests.length > 0 && (
+          <div className="profile-interests row">
+            {user.interests.map((interest) => (
+              <Tag key={interest}>{interest}</Tag>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

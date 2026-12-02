@@ -1,17 +1,11 @@
-import type {
-  Comment,
-  Item,
-  Shelf,
-  ShelfPosition,
-  User,
-} from '../../domain/types'
+import type { Comment, Item, Shelf, User } from '../../domain/types'
 
 export const demoCredentials = {
   email: 'demo@shelfspace.app',
   password: 'ShelfSpace123',
 }
 // Local illustrations keep this prototype independent of external image services.
-export const seedUsers: User[] = [
+export const seedUsers: Omit<User, 'followerCount'>[] = [
   {
     id: 'olena',
     name: 'Viktor Shchur',
@@ -19,7 +13,6 @@ export const seedUsers: User[] = [
     avatarUrl: '',
     bio: 'Collecting things with a story: old editions, warm vinyl sounds, and small worlds on my shelves.',
     interests: ['Books & Comics', 'Vinyl', 'Vintage'],
-    followerCount: 128,
   },
   {
     id: 'marko',
@@ -28,7 +21,6 @@ export const seedUsers: User[] = [
     avatarUrl: '',
     bio: 'Music on vinyl. Stories in the details.',
     interests: ['Memorabilia', 'Figures & Collectibles'],
-    followerCount: 86,
   },
   {
     id: 'sofia',
@@ -37,9 +29,14 @@ export const seedUsers: User[] = [
     avatarUrl: '',
     bio: 'Paper treasures and objects from the last century.',
     interests: ['Books & Comics', 'Memorabilia'],
-    followerCount: 204,
   },
 ]
+export const seedFollows: [string, string[]][] = [
+  ['olena', ['sofia']],
+  ['marko', ['olena']],
+  ['sofia', ['marko']],
+]
+
 export const seedShelves: Shelf[] = [
   {
     id: 'books',
@@ -88,7 +85,6 @@ export const seedItems: Item[] = [
     category: 'Books & Comics',
     tags: ['fantasy', 'illustrations'],
     imageUrl: '/images/books.svg',
-    positionId: 'books-a1',
     order: 0,
     createdAt: '2026-10-28T12:00:00Z',
   },
@@ -157,10 +153,6 @@ export const seedItems: Item[] = [
     createdAt: '2026-10-22T12:00:00Z',
   },
 ]
-export const seedPositions: ShelfPosition[] = seedShelves.flatMap((shelf) => [
-  { id: `${shelf.id}-a1`, shelfId: shelf.id, code: 'A1', label: 'Top left' },
-  { id: `${shelf.id}-a2`, shelfId: shelf.id, code: 'A2', label: 'Top right' },
-])
 export const seedComments: Comment[] = [
   {
     id: 'comment-1',

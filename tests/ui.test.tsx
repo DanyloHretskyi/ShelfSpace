@@ -3,6 +3,7 @@ import test from 'node:test'
 import { webcrypto } from 'node:crypto'
 import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../src/services/catalog'
 import { sampleImageBase64 } from '../src/stories/fixtures'
 
 test('Lab 2 flow and UX refinements work through the rendered application', async (t) => {
@@ -39,6 +40,14 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
   globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(
     dom.window,
   )
+  Object.defineProperties(dom.window.HTMLDialogElement.prototype, {
+    showModal: {
+      value(this: HTMLDialogElement) { this.setAttribute('open', '') },
+    },
+    close: {
+      value(this: HTMLDialogElement) { this.removeAttribute('open') },
+    },
+  })
   dom.window.scrollTo = () => {}
   const { createRoot } = await import('react-dom/client')
   const { within, userEvent } = await import('@storybook/test')
@@ -70,17 +79,42 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
   try {
     await act(async () => root.render(createElement(App)))
     await t.test(
-      'private-route guard, authorization error, and demo login',
+      'private-route guard, invalid credentials, and manual demo login',
       async () => {
         assert.equal(dom.window.location.pathname, '/login')
-        await fill('Email', 'demo@shelfspace.app')
+        assert.ok(canvas.getByRole('heading', { name: 'Welcome back', level: 2 }))
+        assert.ok(
+          canvas.getByRole('heading', { name: /Every object has a story/ }),
+        )
+        assert.ok(
+          canvas.getByText(
+            /Create virtual shelves, share your favorite finds, and discover other collections/,
+          ),
+        )
+        assert.ok(
+          canvas.getByText(
+            /Add photos and tags to your items, and save favorites from other collectors/,
+          ),
+        )
+        assert.equal(canvas.queryByRole('heading', { name: 'Try the demo' }), null)
+        assert.equal(
+          canvas.queryByRole('button', { name: 'Fill demo credentials' }),
+          null,
+        )
+        await fill('Email', DEMO_EMAIL)
         await fill('Password', 'wrong')
         await click(document.querySelector('button[type="submit"]')!)
-        assert.match(
-          canvas.getByRole('alert').textContent!,
-          /Authorization error/,
+        assert.ok(
+          within(canvas.getByRole('alert')).getByText(
+            'Check your email and password.',
+          ),
         )
-        await submit('Fill demo credentials')
+        assert.equal(
+          canvas.getByLabelText('Email').getAttribute('aria-invalid'),
+          'false',
+        )
+        assert.equal(canvas.queryByText('Check your account details.'), null)
+        await fill('Password', DEMO_PASSWORD)
         await click(document.querySelector('button[type="submit"]')!)
         assert.equal(dom.window.location.pathname, '/profile')
         assert.ok(canvas.getByRole('heading', { name: 'Viktor Shchur' }))
@@ -90,7 +124,13 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           }),
           null,
         )
-        assert.ok(canvas.getByRole('link', { name: 'Saved items' }))
+        const navigation = within(canvas.getByRole('navigation', { name: 'Main navigation' }))
+        assert.equal(navigation.queryByRole('link', { name: 'Saved items' }), null)
+        const tabs = within(canvas.getByRole('group', { name: 'Profile collection view' }))
+        assert.equal(
+          tabs.getByRole('button', { name: /^Items ·/ }).nextElementSibling,
+          tabs.getByRole('button', { name: /^Saved ·/ }),
+        )
       },
     )
     await t.test(
@@ -102,6 +142,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           null,
         )
         assert.equal(canvas.queryByRole('link', { name: '+ Add item' }), null)
+        assert.equal(canvas.queryByRole('link', { name: '+ Add new item' }), null)
         await submit(/^Items ·/)
         assert.equal(
           canvas.queryByRole('button', { name: '+ Create new shelf' }),
@@ -109,10 +150,45 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         await link(/The Hobbit. Illustrated edition —/)
         assert.equal(dom.window.location.pathname, '/items/hobbit')
-        await link('← Stories on paper')
+        const category = canvas.getByText('Books & Comics', {
+          selector: '.item-category',
+        })
+        const itemTitle = 'The Hobbit. Illustrated edition'
+        assert.equal(
+          category.parentElement?.nextElementSibling,
+          canvas.getByRole('heading', { name: itemTitle, level: 1 }),
+        )
+        const tags = canvas.getByRole('list', { name: 'Tags' })
+        assert.match(tags.previousElementSibling?.textContent ?? '', /Middle-earth/)
+        assert.ok(within(tags).getAllByRole('listitem').length > 0)
+        assert.equal(canvas.queryByText('Category'), null)
+        assert.equal(canvas.queryByText('Tags'), null)
+        assert.ok(
+          canvas.getByRole('link', { name: 'Viktor Shchur, Collection owner' })
+            .closest('.item-owner'),
+        )
+        const breadcrumb = within(
+          canvas.getByRole('navigation', { name: 'Breadcrumb' }),
+        )
+        assert.deepEqual(
+          breadcrumb.getAllByRole('link').map((entry) => entry.getAttribute('href')),
+          ['/profile', '/shelves/books'],
+        )
+        assert.equal(
+          breadcrumb.getByText(itemTitle).getAttribute('aria-current'),
+          'page',
+        )
+        await click(breadcrumb.getByRole('link', { name: 'Stories on paper' }))
         assert.equal(dom.window.location.pathname, '/shelves/books')
-        assert.equal(canvas.queryByRole('button', { name: /Move .* up/ }), null)
-        await link('← Back to profile')
+        assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
+        const shelfBreadcrumb = within(
+          canvas.getByRole('navigation', { name: 'Breadcrumb' }),
+        )
+        assert.equal(
+          shelfBreadcrumb.getByText('Stories on paper').getAttribute('aria-current'),
+          'page',
+        )
+        await click(shelfBreadcrumb.getByRole('link', { name: 'Viktor Shchur' }))
         assert.equal(dom.window.location.pathname, '/profile')
         assert.equal(
           new URLSearchParams(dom.window.location.search).get('tab'),
@@ -124,17 +200,198 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
             .getAttribute('aria-pressed'),
           'true',
         )
-        await submit('+ Create new shelf')
+        const viewControls = canvas.getByRole('group', {
+          name: 'Profile collection view',
+        })
+        const createShelf = canvas.getByRole('button', {
+          name: '+ Create new shelf',
+        })
+        assert.ok(
+          viewControls.closest('.profile-collection-controls')?.contains(createShelf),
+        )
+        await click(createShelf)
+        assert.equal(createShelf.getAttribute('aria-expanded'), 'true')
+        assert.equal(
+          document.activeElement,
+          canvas.getByLabelText('Shelf name *'),
+        )
+        await act(async () => user.keyboard('{Escape}'))
+        assert.equal(createShelf.getAttribute('aria-expanded'), 'false')
+        assert.equal(document.activeElement, createShelf)
+        await click(createShelf)
         await fill('Shelf name *', 'Created from profile')
         await submit('Create')
         assert.ok(canvas.getByRole('heading', { name: 'Created from profile' }))
         assert.ok(canvas.getByRole('link', { name: '+ Add item' }))
-        await link('← Back to profile')
+        await link('Viktor Shchur')
         assert.ok(canvas.getByRole('link', { name: /Created from profile/ }))
       },
     )
     await t.test(
-      'empty submit stays on form; cancel does not save',
+      'quick item creation opens from profile Items and returns there after save or cancel',
+      async () => {
+        await submit(/^Items ·/)
+        const viewControls = canvas.getByRole('group', {
+          name: 'Profile collection view',
+        })
+        const addItem = canvas.getByRole('link', { name: '+ Add new item' })
+        assert.ok(
+          viewControls.closest('.profile-collection-controls')?.contains(addItem),
+        )
+        await click(addItem)
+        assert.equal(dom.window.location.pathname, '/profile/items/add')
+        assert.ok(canvas.getByRole('heading', { name: 'Add item', level: 1 }))
+        const shelf = canvas.getByLabelText('Shelf *') as HTMLSelectElement
+        assert.equal(shelf.value, '')
+        assert.equal(
+          within(shelf).queryByRole('option', { name: 'Jazz after midnight' }),
+          null,
+        )
+        assert.equal(canvas.queryByLabelText('Position'), null)
+        await fill('Name *', 'Canceled profile draft')
+        await submit('+ Add custom category')
+        assert.ok(canvas.getByRole('group', { name: 'Add custom category' }))
+        await act(async () => user.keyboard('{Escape}'))
+        assert.equal(canvas.queryByRole('group', { name: 'Add custom category' }), null)
+        assert.equal(dom.window.location.pathname, '/profile/items/add')
+        assert.equal(
+          (canvas.getByLabelText('Name *') as HTMLInputElement).value,
+          'Canceled profile draft',
+        )
+        await act(async () => user.keyboard('{Escape}'))
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
+        const cancelToast = canvas.getByRole('status')
+        assert.ok(cancelToast.classList.contains('toast-neutral'))
+        assert.ok(
+          within(cancelToast).getByText('Changes canceled. No item was saved.'),
+        )
+        assert.equal(
+          canvas.queryByRole('link', { name: /Canceled profile draft/ }),
+          null,
+        )
+
+        await link('+ Add new item')
+        await submit('Image URL')
+        await fill('Image URL', '/images/books.svg')
+        await fill('Name *', 'Quick profile item')
+        await select('Category *', 'Books & Comics')
+        await submit('Save item')
+        assert.equal(dom.window.location.pathname, '/profile/items/add')
+        assert.equal(
+          canvas.getByLabelText('Shelf *').getAttribute('aria-invalid'),
+          'true',
+        )
+
+        const shelfOption = canvas.getByRole('option', {
+          name: 'Created from profile',
+        }) as HTMLOptionElement
+        await select('Shelf *', shelfOption.value)
+        await submit('Save item')
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
+        const savedMessage = '“Quick profile item” added to your collection.'
+        const successToast = canvas.getByRole('status')
+        assert.ok(successToast.classList.contains('toast-success'))
+        assert.ok(within(successToast).getByText(savedMessage))
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 3000))
+        })
+        assert.equal(canvas.queryByText(savedMessage), null)
+
+        const actions = within(
+          canvas.getByRole('group', { name: 'Actions for Quick profile item' }),
+        )
+        await click(actions.getByRole('link', { name: 'Edit Quick profile item' }))
+        const description = canvas.getByLabelText('Description (optional)')
+        assert.equal((description as HTMLTextAreaElement).value, '')
+        await fill('Description (optional)', 'Edited from the profile.')
+        await submit('Save changes')
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
+        assert.ok(
+          within(canvas.getByRole('status')).getByText('Item “Quick profile item” updated.'),
+        )
+
+        await submit('Delete Quick profile item')
+        await click(within(canvas.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+        assert.equal(canvas.queryByRole('dialog'), null)
+        await link(/Quick profile item —/)
+        assert.equal(canvas.queryByRole('list', { name: 'Tags' }), null)
+        const breadcrumb = within(
+          canvas.getByRole('navigation', { name: 'Breadcrumb' }),
+        )
+        assert.equal(
+          breadcrumb
+            .getByRole('link', { name: 'Created from profile' })
+            .getAttribute('href'),
+          `/shelves/${shelfOption.value}`,
+        )
+      },
+    )
+    await t.test(
+      'owners can confirm deletion from item details, shelf cards, and profile cards',
+      async () => {
+        const deleteItem = canvas.getByRole('button', { name: 'Delete item' })
+        await click(deleteItem)
+        const dialog = within(canvas.getByRole('dialog', { name: 'Delete item?' }))
+        const cancel = dialog.getByRole('button', { name: 'Cancel' })
+        assert.equal(document.activeElement, cancel)
+        await click(cancel)
+        assert.equal(canvas.queryByRole('dialog'), null)
+        assert.equal(document.activeElement, deleteItem)
+        assert.ok(canvas.getByRole('heading', { name: 'Quick profile item' }))
+
+        await click(deleteItem)
+        await click(within(canvas.getByRole('dialog')).getByRole('button', { name: 'Delete item' }))
+        assert.ok(canvas.getByRole('heading', { name: 'Created from profile' }))
+        assert.equal(canvas.queryByRole('link', { name: /Quick profile item —/ }), null)
+        assert.ok(canvas.getByText('Item “Quick profile item” deleted.'))
+
+        await link('+ Add item')
+        await submit('Image URL')
+        await fill('Image URL', '/images/books.svg')
+        await fill('Name *', 'Shelf actions item')
+        await select('Category *', 'Books & Comics')
+        await submit('Save item')
+        const actions = within(
+          canvas.getByRole('group', { name: 'Actions for Shelf actions item' }),
+        )
+        assert.equal(canvas.queryByRole('group', { name: 'Organize Shelf actions item' }), null)
+        const edit = actions.getByRole('link', { name: 'Edit Shelf actions item' })
+        const remove = actions.getByRole('button', { name: 'Delete Shelf actions item' })
+        for (const control of [edit, remove]) {
+          assert.ok(control.querySelector('svg'))
+          assert.equal(control.textContent, '')
+        }
+        await click(edit)
+        assert.ok(canvas.getByRole('heading', { name: 'Edit item' }))
+        await act(async () => user.keyboard('{Escape}'))
+        await submit('Delete Shelf actions item')
+        await click(within(canvas.getByRole('dialog')).getByRole('button', { name: 'Delete item' }))
+        assert.ok(canvas.getByRole('heading', { name: 'Created from profile' }))
+        assert.equal(canvas.queryByRole('link', { name: /Shelf actions item —/ }), null)
+        assert.ok(canvas.getByText('Item “Shelf actions item” deleted.'))
+        assert.equal(document.activeElement, canvas.getByRole('button', { name: 'Edit shelf' }))
+
+        await link('Profile')
+        await submit(/^Items ·/)
+        await link('+ Add new item')
+        await submit('Image URL')
+        await fill('Image URL', '/images/books.svg')
+        await fill('Name *', 'Profile actions item')
+        await select('Shelf *', 'books')
+        await select('Category *', 'Books & Comics')
+        await submit('Save item')
+        await submit('Delete Profile actions item')
+        await click(within(canvas.getByRole('dialog')).getByRole('button', { name: 'Delete item' }))
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
+        assert.equal(canvas.queryByRole('link', { name: /Profile actions item —/ }), null)
+        const toast = canvas.getByRole('status')
+        assert.ok(toast.classList.contains('toast-success'))
+        assert.ok(within(toast).getByText('Item “Profile actions item” deleted.'))
+        assert.equal(document.activeElement, canvas.getByRole('button', { name: /^Items ·/ }))
+      },
+    )
+    await t.test(
+      'empty submit stays on form and cancel shows a temporary neutral message',
       async () => {
         // The retained all-shelves route is available when explicitly opened.
         await act(async () => {
@@ -145,26 +402,53 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await link('Stories on paper Items: 2')
         await link('+ Add item')
         await submit('Save item')
-        assert.match(canvas.getByRole('alert').textContent!, /highlighted/)
+        assert.equal(canvas.queryByRole('alert'), null)
+        for (const label of ['Choose image file', 'Name *', 'Category *']) {
+          const field = canvas.getByLabelText(label)
+          assert.equal(field.getAttribute('aria-invalid'), 'true')
+          assert.ok(document.getElementById(field.getAttribute('aria-describedby')!))
+        }
         assert.equal(
-          document.querySelectorAll('[aria-invalid="true"]').length,
-          4,
+          canvas.getByLabelText('Description (optional)').getAttribute('aria-invalid'),
+          'false',
         )
+        await act(async () => {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+        })
+        assert.equal(document.activeElement, canvas.getByLabelText('Choose image file'))
         await fill('Name *', 'Unsaved draft')
         await submit('Cancel')
-        assert.match(
-          document.body.textContent!,
-          /Changes canceled. No item was saved/,
-        )
+        const cancelMessage = 'Changes canceled. No item was saved.'
+        const toast = canvas.getByRole('status')
+        assert.ok(within(toast).getByText(cancelMessage))
+        assert.ok(toast.classList.contains('toast-neutral'))
+        assert.equal(canvas.queryByRole('alert'), null)
         assert.equal(
           canvas.queryByRole('link', { name: /Unsaved draft/ }),
           null,
         )
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 3000))
+        })
+        assert.equal(canvas.queryByText(cancelMessage), null)
+
+        await link('Viktor Shchur')
+        await act(async () => {
+          await new Promise<void>((resolve) => {
+            dom.window.addEventListener('popstate', () => resolve(), { once: true })
+            dom.window.history.back()
+          })
+        })
+        assert.equal(
+          dom.window.location.pathname,
+          '/shelves/books',
+        )
+        assert.equal(canvas.queryByText(cancelMessage), null)
       },
     )
     let newShelfId = ''
     await t.test(
-      'inline shelf/category/position creation selects each new entry and saves via URL only',
+      'inline shelf and category creation selects each new entry and saves via URL only',
       async () => {
         await link('+ Add item')
         await submit('Image URL')
@@ -172,7 +456,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.ok(canvas.getByAltText('Item image preview'))
         assert.equal(canvas.queryByLabelText('Choose image file'), null)
         await fill('Name *', 'UX test item')
-        await fill('Description *', 'A favorite find.')
+        await fill('Description (optional)', 'A favorite find.')
         await submit('+ Create new shelf')
         await fill('Shelf name *', 'UX test shelf')
         await submit('Create')
@@ -191,20 +475,12 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           (canvas.getByLabelText('Category *') as HTMLSelectElement).value,
           'Fountain pens',
         )
-        await submit('+ Add new position')
-        await fill('Short code *', 'B2')
-        await fill('Label (optional)', 'Top left')
-        await submit('Create')
-        assert.equal(
-          (canvas.getByLabelText('Position') as HTMLSelectElement)
-            .selectedOptions[0].textContent,
-          'B2 — Top left',
-        )
         await submit('Save item')
         assert.equal(dom.window.location.pathname, `/shelves/${newShelfId}`)
-        assert.match(
-          document.body.textContent!,
-          /UX test item.*added to the shelf/,
+        const toast = canvas.getByRole('status')
+        assert.ok(toast.classList.contains('toast-success'))
+        assert.ok(
+          within(toast).getByText('Item “UX test item” added to the shelf.'),
         )
         assert.ok(
           canvas.getByRole('link', { name: /UX test item — Fountain pens/ }),
@@ -212,16 +488,17 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       },
     )
     await t.test(
-      'editing changes position and a local upload can save without a URL',
+      'editing saves details, uploads work without a URL, and arrows reorder the shelf',
       async () => {
         await link(/UX test item — Fountain pens/)
         await link('Edit item')
-        await select('Position', '')
+        await fill('Description (optional)', 'Updated shelf notes.')
         await submit('Save changes')
-        assert.match(document.body.textContent!, /UX test item.*updated/)
+        const toast = canvas.getByRole('status')
+        assert.ok(toast.classList.contains('toast-success'))
+        assert.ok(within(toast).getByText('Item “UX test item” updated.'))
         await link('+ Add item')
         await fill('Name *', 'Uploaded item')
-        await fill('Description *', 'Local photo.')
         await select('Category *', 'Books & Comics')
         const file = new dom.window.File(
           [Buffer.from(sampleImageBase64, 'base64')],
@@ -239,9 +516,12 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.equal(canvas.queryByLabelText('Image URL'), null)
         await submit('Save item')
         assert.ok(canvas.getByRole('link', { name: /Uploaded item —/ }))
-        assert.equal(canvas.queryByRole('button', { name: /Move .* up/ }), null)
+        assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
         await submit('Edit shelf')
-        await submit('Move Uploaded item up')
+        await submit('Move Uploaded item left')
+        const movedToast = canvas.getByRole('status')
+        assert.ok(movedToast.classList.contains('toast-success'))
+        assert.ok(within(movedToast).getByText('Item moved left.'))
         const cards = Array.from(
           document.querySelectorAll('.visual-grid .visual-card'),
         )
@@ -249,13 +529,24 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.equal(
           (
             canvas.getByRole('button', {
-              name: 'Move Uploaded item up',
+              name: 'Move Uploaded item left',
             }) as HTMLButtonElement
           ).disabled,
           true,
         )
+        await submit('Move Uploaded item right')
+        assert.ok(canvas.getByText('Item moved right.'))
+        assert.equal(
+          (
+            canvas.getByRole('button', {
+              name: 'Move Uploaded item right',
+            }) as HTMLButtonElement
+          ).disabled,
+          true,
+        )
+        await submit('Move Uploaded item left')
         await submit('Done editing')
-        assert.equal(canvas.queryByRole('button', { name: /Move .* up/ }), null)
+        assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
         assert.match(
           document
             .querySelector('.visual-grid .visual-card')!
@@ -263,8 +554,13 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           /Uploaded item/,
         )
         await link(/Uploaded item —/)
-        await link('← UX test shelf')
-        assert.equal(canvas.queryByRole('button', { name: /Move .* up/ }), null)
+        const itemHeading = canvas.getByRole('heading', { name: 'Uploaded item' })
+        assert.equal(itemHeading.parentElement?.querySelector(':scope > p'), null)
+        const breadcrumb = within(
+          canvas.getByRole('navigation', { name: 'Breadcrumb' }),
+        )
+        await click(breadcrumb.getByRole('link', { name: 'UX test shelf' }))
+        assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
         assert.match(
           document
             .querySelector('.visual-grid .visual-card')!
@@ -306,7 +602,56 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.equal(items.getAttribute('aria-expanded'), 'false')
         assert.equal(dom.window.location.href, originalUrl)
         await click(items)
+        const collectorResults = within(
+          document.getElementById(collectors.getAttribute('aria-controls')!)!,
+        )
+        assert.equal(
+          collectorResults.queryByRole('button', { name: 'Follow Viktor Shchur' }),
+          null,
+        )
+        const followMarko = collectorResults.getByRole('button', {
+          name: 'Follow Marko Lisovyi',
+          pressed: false,
+        })
+        await click(followMarko)
+        assert.equal(followMarko.getAttribute('aria-pressed'), 'true')
+        assert.ok(collectorResults.getByRole('link', { name: 'Marko Lisovyi, 2 followers' }))
+        await click(followMarko)
+        const cancelUnfollow = within(
+          canvas.getByRole('dialog', { name: 'Unfollow Marko Lisovyi?' }),
+        ).getByRole('button', { name: 'Cancel' })
+        assert.equal(document.activeElement, cancelUnfollow)
+        await click(cancelUnfollow)
+        assert.equal(document.activeElement, followMarko)
+        assert.equal(followMarko.getAttribute('aria-pressed'), 'true')
+        assert.equal(dom.window.location.href, originalUrl)
         await link('Profile')
+        await submit('Following · 2')
+        const following = within(canvas.getByRole('list', { name: 'Following' }))
+        await click(following.getByRole('button', { name: 'Follow Marko Lisovyi', pressed: true }))
+        assert.ok(following.getByRole('link', { name: 'Marko Lisovyi' }))
+        await click(
+          within(canvas.getByRole('dialog', { name: 'Unfollow Marko Lisovyi?' }))
+            .getByRole('button', { name: 'Unfollow' }),
+        )
+        assert.equal(following.queryByRole('link', { name: 'Marko Lisovyi' }), null)
+        assert.equal(
+          document.activeElement,
+          canvas.getByRole('button', { name: 'Following · 1', pressed: true }),
+        )
+        await submit('Followers · 1')
+        const followers = within(canvas.getByRole('list', { name: 'Followers' }))
+        const followBack = followers.getByRole('button', {
+          name: 'Follow Marko Lisovyi',
+          pressed: false,
+        })
+        await click(followBack)
+        assert.equal(followBack.getAttribute('aria-pressed'), 'true')
+        assert.ok(canvas.getByRole('button', { name: 'Following · 2' }))
+        await click(followBack)
+        await submit('Unfollow')
+        assert.equal(followBack.getAttribute('aria-pressed'), 'false')
+        await submit(/^Shelves ·/)
         await link('UX test shelf Items: 2')
       },
     )
@@ -314,26 +659,129 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       'saved items, reactions, comments, search, and following remain functional',
       async () => {
         await link(/UX test item —/)
-        await submit('☆ Save')
+        const save = canvas.getByRole('button', { name: 'Save', pressed: false })
+        const bookmark = save.querySelector('svg path')?.getAttribute('d')
+        assert.ok(bookmark)
+        assert.equal(save.querySelector('svg')?.getAttribute('fill'), 'none')
+        await click(save)
+        const saved = canvas.getByRole('button', { name: 'Saved', pressed: true })
+        assert.equal(
+          saved.querySelector('svg path')?.getAttribute('d'),
+          bookmark,
+        )
+        assert.equal(saved.querySelector('svg')?.getAttribute('fill'), 'currentColor')
         await submit(/♡ Like/)
+        const emptyComments = within(
+          canvas.getByRole('region', { name: 'Comments · 0' }),
+        )
+        assert.ok(
+          emptyComments.getByText('Be the first to comment.').closest('.empty-compact'),
+        )
         await fill('Your comment', 'A carefully kept find.')
         await submit('Add comment')
-        assert.match(document.body.textContent!, /A carefully kept find/)
-        await link('Saved items')
-        assert.ok(canvas.getByRole('link', { name: /UX test item —/ }))
+        const comments = within(
+          canvas.getByRole('region', { name: 'Comments · 1' }),
+        )
+        assert.ok(comments.getByText('A carefully kept find.'))
+        assert.equal(comments.queryByText('Be the first to comment.'), null)
+        await link('Search')
+        await fill('Search', 'UX test item')
+        await submit('Search')
+        const searchCard = canvas.getByRole('link', { name: /UX test item —/ })
+        assert.ok(within(searchCard).getByRole('img', { name: '1 comment' }))
+        assert.ok(within(searchCard).getByRole('img', { name: '1 like' }))
+        const searchUrl = dom.window.location.href
+        const searchBookmark = canvas.getByRole('button', {
+          name: 'Save UX test item',
+          pressed: true,
+        })
+        await act(async () => {
+          searchCard.focus()
+          await user.tab()
+        })
+        assert.equal(document.activeElement, searchBookmark)
+        await act(async () => user.keyboard('{Enter}'))
+        assert.equal(searchBookmark.getAttribute('aria-pressed'), 'false')
+        assert.equal(searchBookmark.querySelector('svg')?.getAttribute('fill'), 'none')
+        await act(async () => user.keyboard('{Enter}'))
+        assert.equal(searchBookmark.getAttribute('aria-pressed'), 'true')
+        assert.equal(dom.window.location.href, searchUrl)
+        assert.equal(canvas.getByRole('link', { name: /UX test item —/ }), searchCard)
+        await link('Profile')
+        await submit(/^Items ·/)
+        const profileCard = canvas.getByRole('link', { name: /UX test item —/ })
+        const profileCounts = within(profileCard.querySelector('.visual-card-counts')!)
+        assert.ok(profileCounts.getByRole('img', { name: '1 comment' }))
+        assert.ok(profileCounts.getByRole('img', { name: '1 like' }))
+        await submit('Saved · 3')
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=saved')
+        const savedCard = canvas.getByRole('link', { name: /UX test item —/ })
+        assert.equal(
+          savedCard.querySelector('svg path')?.getAttribute('d'),
+          bookmark,
+        )
+        assert.equal(
+          savedCard.querySelector('svg')?.getAttribute('fill'),
+          'currentColor',
+        )
+        await click(savedCard)
+        await submit('Saved')
+        await act(async () => {
+          dom.window.history.pushState({}, '', '/saved')
+          dom.window.dispatchEvent(new dom.window.PopStateEvent('popstate'))
+        })
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=saved')
+        assert.ok(canvas.getByRole('button', { name: 'Saved · 2', pressed: true }))
+        assert.equal(canvas.queryByRole('link', { name: /UX test item —/ }), null)
         await link('Search')
         await fill('Search', 'Coltrane')
         await submit('Search')
         await link(/John Coltrane — Blue Train —/)
+        assert.equal(canvas.queryByRole('button', { name: 'Delete item' }), null)
         await link('Marko Lisovyi, Collection owner')
+        assert.equal(canvas.queryByRole('button', { name: /^Saved ·/ }), null)
+        await submit('Following · 1')
+        const markoFollowing = within(canvas.getByRole('list', { name: 'Following' }))
+        assert.ok(markoFollowing.getByRole('link', { name: 'Viktor Shchur' }))
+        assert.equal(
+          markoFollowing.queryByRole('button', { name: 'Follow Viktor Shchur' }),
+          null,
+        )
+        await submit('Followers · 1')
+        assert.equal(dom.window.location.search, '?tab=followers')
+        const markoFollowers = within(canvas.getByRole('list', { name: 'Followers' }))
+        assert.ok(markoFollowers.getByRole('link', { name: 'Sofia Melnyk' }))
+        assert.ok(markoFollowers.getByRole('button', { name: 'Follow Sofia Melnyk', pressed: true }))
         await submit('Follow')
         assert.ok(canvas.getByRole('button', { name: 'Following' }))
+        assert.ok(canvas.getByRole('button', { name: 'Followers · 2', pressed: true }))
+        await click(markoFollowers.getByRole('link', { name: 'Viktor Shchur' }))
+        await submit('Following · 2')
+        const myFollowing = within(canvas.getByRole('list', { name: 'Following' }))
+        await click(myFollowing.getByRole('link', { name: 'Marko Lisovyi' }))
         await submit('Following')
+        assert.ok(canvas.getByRole('dialog', { name: 'Unfollow Marko Lisovyi?' }))
+        await submit('Unfollow')
         assert.ok(canvas.getByRole('button', { name: 'Follow' }))
+        await submit('Followers · 1')
+        assert.equal(
+          within(canvas.getByRole('list', { name: 'Followers' }))
+            .queryByRole('link', { name: 'Viktor Shchur' }),
+          null,
+        )
+        await submit(/^Shelves ·/)
         await link('Jazz after midnight Items: 1')
         assert.equal(canvas.queryByRole('button', { name: 'Edit shelf' }), null)
+        assert.equal(canvas.queryByRole('button', { name: /Delete John Coltrane/ }), null)
         assert.equal(canvas.queryByRole('link', { name: '+ Add item' }), null)
-        await link('← Back to profile')
+        const shelfBreadcrumb = within(
+          canvas.getByRole('navigation', { name: 'Breadcrumb' }),
+        )
+        assert.equal(
+          shelfBreadcrumb.getByText('Jazz after midnight').getAttribute('aria-current'),
+          'page',
+        )
+        await click(shelfBreadcrumb.getByRole('link', { name: 'Marko Lisovyi' }))
         assert.equal(dom.window.location.pathname, '/users/marko')
         assert.equal(
           canvas
@@ -341,12 +789,22 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
             .getAttribute('aria-pressed'),
           'true',
         )
+        await submit(/^Items ·/)
+        assert.equal(canvas.queryByRole('link', { name: '+ Add new item' }), null)
+        assert.equal(canvas.queryByRole('group', { name: /^Actions for / }), null)
+        const collectorCard = canvas.getByRole('link', { name: /John Coltrane — Blue Train —/ })
+        assert.ok(within(collectorCard).getByRole('img', { name: '1 comment' }))
       },
     )
     await t.test(
       'profile avatar upload and URL editing show preview and persist on save',
       async () => {
         await link('Profile')
+        await link('Edit profile')
+        await fill('Bio', 'Unsaved bio draft')
+        await act(async () => user.keyboard('{Escape}'))
+        assert.equal(dom.window.location.pathname, '/profile')
+        assert.equal(canvas.queryByText('Unsaved bio draft'), null)
         await link('Edit profile')
         await submit('Image URL')
         await fill('Image URL', '/images/forest.svg')
@@ -359,7 +817,9 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           '/images/forest.svg',
         )
         await submit('Save changes')
-        assert.match(document.body.textContent!, /Profile updated/)
+        const profileToast = canvas.getByRole('status')
+        assert.ok(profileToast.classList.contains('toast-success'))
+        assert.ok(within(profileToast).getByText('Profile updated.'))
         await link('Edit profile')
         await submit('Upload image')
         await act(async () => {
@@ -385,6 +845,76 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         await submit('Log out')
         assert.equal(dom.window.location.pathname, '/login')
+      },
+    )
+    await t.test(
+      'registration supports keyboard navigation, validation, and account creation',
+      async () => {
+        const loginMode = canvas.getByRole('button', { name: 'Log in', pressed: true })
+        const registerMode = canvas.getByRole('button', { name: 'Register' })
+        assert.equal(document.activeElement, document.getElementById('main'))
+        await act(async () => user.tab())
+        assert.equal(document.activeElement, loginMode)
+        await act(async () => user.tab())
+        assert.equal(document.activeElement, registerMode)
+        await act(async () => user.keyboard('{Enter}'))
+        assert.ok(
+          canvas.getByRole('heading', {
+            name: 'Start your collection',
+            level: 2,
+          }),
+        )
+        assert.equal(registerMode.getAttribute('aria-pressed'), 'true')
+        const name = canvas.getByLabelText('Name')
+        const email = canvas.getByLabelText('Email')
+        const password = canvas.getByLabelText('Password')
+        await act(async () => user.tab())
+        assert.equal(document.activeElement, name)
+        assert.equal(password.getAttribute('autocomplete'), 'new-password')
+        const assertFieldError = (field: HTMLElement, message: string) => {
+          assert.equal(field.getAttribute('aria-invalid'), 'true')
+          const descriptionId = field.getAttribute('aria-describedby')!
+          assert.equal(document.getElementById(descriptionId)?.textContent, message)
+        }
+        await submit('Create account')
+        assertFieldError(name, 'Enter your name.')
+        assertFieldError(email, 'Enter a valid email address.')
+        assertFieldError(password, 'Use at least 8 characters.')
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+        assert.equal(document.activeElement, name)
+
+        await fill('Name', 'New Collector')
+        await fill('Email', 'a')
+        await fill('Password', 'short')
+        await submit('Create account')
+        assert.equal(dom.window.location.pathname, '/login')
+        assert.equal(name.getAttribute('aria-invalid'), 'false')
+        assertFieldError(email, 'Enter a valid email address.')
+        assertFieldError(password, 'Use at least 8 characters.')
+        assert.equal(canvas.queryByText('At least 8 characters.'), null)
+        assert.equal(canvas.queryByRole('alert'), null)
+
+        await fill('Email', DEMO_EMAIL.toUpperCase())
+        await fill('Password', 'Collector123')
+        await submit('Create account')
+        assert.equal(dom.window.location.pathname, '/login')
+        assertFieldError(email, 'This email is already registered.')
+        assert.equal(password.getAttribute('aria-invalid'), 'false')
+        assert.equal(canvas.queryByRole('alert'), null)
+
+        await fill('Email', 'collector@example.test')
+        assert.equal(email.getAttribute('aria-invalid'), 'false')
+        await submit('Create account')
+        assert.equal(dom.window.location.pathname, '/profile')
+        assert.ok(canvas.getByRole('heading', { name: 'New Collector' }))
+        await submit('Saved · 0')
+        assert.ok(canvas.getByText('Save your first find'))
+        assert.ok(canvas.getByRole('link', { name: 'Go to Search' }))
+        await submit('Followers · 0')
+        assert.ok(canvas.getByText('No followers yet'))
+        await submit('Following · 0')
+        assert.ok(canvas.getByText('Not following anyone yet'))
+        assert.ok(canvas.getByRole('link', { name: 'Find collectors' }))
       },
     )
   } finally {

@@ -1,100 +1,107 @@
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useApi, useSession } from '../../app/providers/contexts'
+import { useFollowCollector } from '../../app/useFollowCollector'
 import { useLoad } from '../../app/useLoad'
-import {
-  Button,
-  ButtonLink,
-  EmptyState,
-  ProfileHeader,
-  StatusMessage,
-  Text,
-} from '../../ui'
-import { ItemsGrid, LoadBoundary, ShelvesGrid } from '../shared'
+import { useProfileView } from '../../app/useProfileView'
+import type { Item } from '../../domain/types'
+import { ButtonLink, ConfirmationDialog, ProfileHeader, Text } from '../../ui'
+import { DeleteItemDialog } from '../DeleteItemDialog'
+import { ProfileCollection } from '../ProfileCollection'
+import { LoadBoundary } from '../shared'
 import { ShelfCreate } from '../ShelfCreate'
 export function ProfilePage() {
   const api = useApi()
   const { user } = useSession()
-  const location = useLocation()
+  const profile = user!
   const navigate = useNavigate()
-  const [params, setParams] = useSearchParams()
-  const view = params.get('tab') === 'items' ? 'items' : 'shelves'
-  const setView = (tab: 'shelves' | 'items') =>
-    setParams({ tab }, { replace: true })
-  const state = useLoad(`profile-${user!.id}`, async () => ({
-    shelves: await api.getShelves(user!.id),
-    items: (await api.getItems()).filter((item) => item.ownerId === user!.id),
-  }))
-  const message = (location.state as { message?: string } | null)?.message
+  const [deleteTarget, setDeleteTarget] = useState<Item>()
+  const itemsTabButton = useRef<HTMLButtonElement>(null)
+  const { view, setView } = useProfileView(true)
+  const state = useLoad(`profile-${profile.id}`, async () => {
+    const [shelves, items, followers, following, savedItems] = await Promise.all([
+      api.getShelves(profile.id),
+      api.getItems(),
+      api.getFollowers(profile.id),
+      api.getFollowing(profile.id),
+      api.getSaved(),
+    ])
+    const savedOwners = await Promise.all(
+      [...new Set(savedItems.map((item) => item.ownerId))].map((id) =>
+        id === profile.id ? profile : api.getUser(id),
+      ),
+    )
+    return {
+      shelves,
+      items: items.filter((item) => item.ownerId === profile.id),
+      followers,
+      following,
+      followedIds: new Set(following.map(({ id }) => id)),
+      saved: {
+        items: savedItems,
+        users: savedOwners.filter((owner) => owner !== undefined),
+      },
+    }
+  })
+  const { getFollowAction, unfollowConfirmation } = useFollowCollector(state.reload)
   return (
     <LoadBoundary state={state}>
-      {({ shelves, items }) => (
+      {(data) => (
         <div className="stack">
-          {message && <StatusMessage>{message}</StatusMessage>}
           <ProfileHeader
-            user={user!}
-            shelfCount={shelves.length}
-            itemCount={items.length}
+            user={{ ...profile, followerCount: data.followers.length }}
+            shelfCount={data.shelves.length}
+            itemCount={data.items.length}
             action={
               <ButtonLink to="/profile/edit" variant="secondary">
                 Edit profile
               </ButtonLink>
             }
           />
-          <section
-            className="panel profile-content stack"
-            aria-label="Profile collection"
-          >
-            <div
-              className="row"
-              role="group"
-              aria-label="Profile collection view"
-            >
-              <Button
-                variant="ghost"
-                aria-pressed={view === 'shelves'}
-                onClick={() => setView('shelves')}
-              >
-                Shelves · {shelves.length}
-              </Button>
-              <Button
-                variant="ghost"
-                aria-pressed={view === 'items'}
-                onClick={() => setView('items')}
-              >
-                Items · {items.length}
-              </Button>
-            </div>
-            {view === 'shelves' && (
-              <ShelfCreate
-                onCreated={(shelf) => navigate(`/shelves/${shelf.id}`)}
-              />
-            )}
-            {view === 'shelves' ? (
-              shelves.length ? (
-                <ShelvesGrid shelves={shelves} items={items} />
-              ) : (
-                <EmptyState
-                  title="Your collection starts here"
-                  description="Create a shelf to make room for your first find."
-                />
+          <ProfileCollection
+            {...data}
+            profile={profile}
+            viewerId={profile.id}
+            view={view}
+            onViewChange={setView}
+            followForCollector={(collector, onUnfollowed) =>
+              getFollowAction(
+                collector,
+                data.followedIds.has(collector.id),
+                onUnfollowed,
               )
-            ) : items.length ? (
-              <ItemsGrid items={items} users={[user!]} visual />
-            ) : (
-              <EmptyState
-                title="Your first find is waiting"
-                description="Add an item to one of your shelves."
-                action={
-                  <Button
-                    variant="secondary"
-                    onClick={() => setView('shelves')}
-                  >
-                    View shelves
-                  </Button>
-                }
+            }
+            itemsTabRef={itemsTabButton}
+            actionsForItem={(item) => ({
+              editTo: `/items/${item.id}/edit?from=profile`,
+              onDelete: () => setDeleteTarget(item),
+            })}
+            action={
+              view === 'shelves' ? (
+                <ShelfCreate
+                  onCreated={(shelf) => navigate(`/shelves/${shelf.id}`)}
+                />
+              ) : view === 'items' ? (
+                <ButtonLink to="/profile/items/add" variant="ghost">
+                  + Add new item
+                </ButtonLink>
+              ) : null
+            }
+          />
+          {unfollowConfirmation && <ConfirmationDialog {...unfollowConfirmation} />}
+          {view === 'items' &&
+            deleteTarget &&
+            deleteTarget.ownerId === user?.id && (
+              <DeleteItemDialog
+                item={deleteTarget}
+                onCancel={() => setDeleteTarget(undefined)}
+                onDeleted={() => {
+                  setDeleteTarget(undefined)
+                  state.reload()
+                  itemsTabButton.current?.focus()
+                }}
               />
             )}
-          </section>
           <Text variant="caption" muted>
             Every object has a story. Give yours a place.
           </Text>

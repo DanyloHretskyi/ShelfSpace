@@ -26,14 +26,6 @@ export function Navigation({
               <NavLink className="nav-link" to="/profile">
                 Profile
               </NavLink>
-              <NavLink
-                className="nav-link nav-icon"
-                to="/saved"
-                aria-label="Saved items"
-                title="Saved items"
-              >
-                <Icon name="bookmark" />
-              </NavLink>
               <Button
                 variant="ghost"
                 className="nav-icon"

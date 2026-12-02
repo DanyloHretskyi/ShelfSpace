@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { User } from '../../domain/types'
-import { SessionContext, useApi } from './contexts'
+import { SessionContext, useApi, useToast } from './contexts'
 export function SessionProvider({ children }: { children: ReactNode }) {
   const api = useApi()
+  const showToast = useToast()
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -29,7 +30,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await api.logout()
       setUser(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not log out.')
+      showToast(e instanceof Error ? e.message : 'Could not log out.', 'error')
     }
   }
   return (

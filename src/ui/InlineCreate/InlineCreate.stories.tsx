@@ -1,15 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { expect, userEvent, within } from '@storybook/test'
 import { InlineCreate } from './InlineCreate'
+
+const createShelfLabel = '+ Create new shelf'
+
 const meta = {
   title: 'UI/InlineCreate',
   component: InlineCreate,
   tags: ['autodocs'],
   args: {
-    label: '+ Add new position',
+    label: createShelfLabel,
     fields: [
-      { key: 'code', label: 'Short code', required: true, maxLength: 12 },
-      { key: 'label', label: 'Label (optional)' },
+      { key: 'title', label: 'Shelf name', required: true, maxLength: 80 },
+      { key: 'description', label: 'Description', maxLength: 500 },
     ],
     onCreate: async () => {},
   },
@@ -20,7 +23,7 @@ export const Default: Story = {}
 export const Expanded: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      within(canvasElement).getByRole('button', { name: '+ Add new position' }),
+      within(canvasElement).getByRole('button', { name: createShelfLabel }),
     )
   },
 }
@@ -28,7 +31,7 @@ export const ValidationError: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(
-      canvas.getByRole('button', { name: '+ Add new position' }),
+      canvas.getByRole('button', { name: createShelfLabel }),
     )
     await userEvent.click(canvas.getByRole('button', { name: 'Create' }))
     await expect(canvas.getByRole('alert')).toHaveTextContent(
@@ -39,29 +42,29 @@ export const ValidationError: Story = {
 export const ServiceError: Story = {
   args: {
     onCreate: async () => {
-      throw new Error('This shelf already has that position code.')
+      throw new Error('You already have a shelf with this name.')
     },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(
-      canvas.getByRole('button', { name: '+ Add new position' }),
+      canvas.getByRole('button', { name: createShelfLabel }),
     )
-    await userEvent.type(canvas.getByLabelText('Short code *'), 'A1')
+    await userEvent.type(canvas.getByLabelText('Shelf name *'), 'Favorites')
     await userEvent.click(canvas.getByRole('button', { name: 'Create' }))
-    await expect(canvas.getByRole('alert')).toHaveTextContent('already has')
+    await expect(canvas.getByRole('alert')).toHaveTextContent('already have')
   },
 }
 export const Success: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(
-      canvas.getByRole('button', { name: '+ Add new position' }),
+      canvas.getByRole('button', { name: createShelfLabel }),
     )
-    await userEvent.type(canvas.getByLabelText('Short code *'), 'B2')
+    await userEvent.type(canvas.getByLabelText('Shelf name *'), 'Books')
     await userEvent.click(canvas.getByRole('button', { name: 'Create' }))
     await expect(
-      canvas.getByRole('button', { name: '+ Add new position' }),
+      canvas.getByRole('button', { name: createShelfLabel }),
     ).toHaveAttribute('aria-expanded', 'false')
   },
 }
@@ -70,9 +73,9 @@ export const Loading: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(
-      canvas.getByRole('button', { name: '+ Add new position' }),
+      canvas.getByRole('button', { name: createShelfLabel }),
     )
-    await userEvent.type(canvas.getByLabelText('Short code *'), 'B2')
+    await userEvent.type(canvas.getByLabelText('Shelf name *'), 'Books')
     await userEvent.click(canvas.getByRole('button', { name: 'Create' }))
     await expect(
       canvas.getByRole('button', { name: 'Creating…' }),

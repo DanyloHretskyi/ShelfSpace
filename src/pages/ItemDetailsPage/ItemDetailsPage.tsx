@@ -1,26 +1,30 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { useApi, useSession } from '../../app/providers/contexts'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useApi, useSession, useToast } from '../../app/providers/contexts'
 import { useLoad } from '../../app/useLoad'
 import {
+  Breadcrumbs,
   Button,
   ButtonLink,
   EmptyState,
+  Icon,
   ProfilePreview,
-  StatusMessage,
   Tag,
   Text,
   Textarea,
 } from '../../ui'
+import { DeleteItemDialog } from '../DeleteItemDialog'
 import { LoadBoundary, NotFound } from '../shared'
 export function ItemDetailsPage() {
   const { itemId = '' } = useParams()
   const api = useApi()
   const { user: me } = useSession()
+  const navigate = useNavigate()
+  const showToast = useToast()
   const [comment, setComment] = useState('')
-  const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [deleteItemId, setDeleteItemId] = useState<string>()
   const state = useLoad(`item-${itemId}`, async () => {
     const item = await api.getItem(itemId)
     if (!item) return null
@@ -33,7 +37,6 @@ export function ItemDetailsPage() {
     return {
       item,
       shelf: await api.getShelf(item.shelfId),
-      positions: await api.getPositions(item.shelfId),
       owner: await api.getUser(item.ownerId),
       social: await api.getSocialState(itemId),
       comments,
@@ -42,7 +45,6 @@ export function ItemDetailsPage() {
   })
   async function action(type: 'save' | 'react' | 'comment') {
     setBusy(true)
-    setError('')
     try {
       if (type === 'save') await api.toggleSaved(itemId)
       else if (type === 'react') await api.toggleReaction(itemId)
@@ -52,8 +54,9 @@ export function ItemDetailsPage() {
       }
       state.reload()
     } catch (e) {
-      setError(
+      showToast(
         e instanceof Error ? e.message : 'Could not complete this action.',
+        'error',
       )
     } finally {
       setBusy(false)
@@ -65,25 +68,32 @@ export function ItemDetailsPage() {
   }
   return (
     <LoadBoundary state={state}>
-      {(data) =>
-        !data ? (
-          <NotFound title="Item not found" />
-        ) : (
+      {(data) => {
+        if (!data) return <NotFound title="Item not found" />
+        const ownsItem = data.item.ownerId === me?.id
+        const ownerPath =
+          ownsItem ? '/profile' : `/users/${data.item.ownerId}`
+        return (
           <div className="stack">
-            <div>
-              <Link to={`/shelves/${data.item.shelfId}`}>
-                ← {data.shelf?.title ?? 'Back to shelf'}
-              </Link>
-            </div>
+            <Breadcrumbs
+              ancestors={[
+                ...(data.owner ? [{ label: data.owner.name, to: ownerPath }] : []),
+                {
+                  label: data.shelf?.title ?? 'View shelf',
+                  to: `/shelves/${data.item.shelfId}`,
+                },
+              ]}
+              current={data.item.name}
+            />
             <div className="item-detail">
               <img
                 className="detail-image"
                 src={data.item.imageUrl}
                 alt={data.item.name}
               />
-              <div className="stack">
+              <div className="item-detail-content stack">
                 <div className="row">
-                  <Tag>{data.item.category}</Tag>
+                  <span className="item-category">{data.item.category}</span>
                   <Text variant="caption" muted>
                     {new Date(data.item.createdAt).toLocaleDateString('en-GB', {
                       timeZone: 'UTC',
@@ -91,47 +101,43 @@ export function ItemDetailsPage() {
                   </Text>
                 </div>
                 <Text variant="h1">{data.item.name}</Text>
-                <Text>{data.item.description}</Text>
-                <div className="row">
-                  {data.item.tags.map((t) => (
-                    <Tag key={t}>{t}</Tag>
-                  ))}
-                </div>
-                {data.item.positionId && (
-                  <Text variant="caption" muted>
-                    Position:{' '}
-                    {data.positions.find(
-                      (position) => position.id === data.item.positionId,
-                    )?.code ?? 'Unassigned'}
-                    {data.positions.find(
-                      (position) => position.id === data.item.positionId,
-                    )?.label
-                      ? ` — ${data.positions.find((position) => position.id === data.item.positionId)!.label}`
-                      : ''}
-                  </Text>
+                {data.item.description?.trim() && (
+                  <Text>{data.item.description}</Text>
+                )}
+                {data.item.tags.length > 0 && (
+                  <ul className="item-tags row" role="list" aria-label="Tags">
+                    {data.item.tags.map((tag) => (
+                      <li key={tag}>
+                        <Tag>{tag}</Tag>
+                      </li>
+                    ))}
+                  </ul>
                 )}
                 {data.owner && (
-                  <div className="panel">
+                  <div className="item-owner panel">
                     <ProfilePreview
                       name={data.owner.name}
                       avatarUrl={data.owner.avatarUrl}
                       caption="Collection owner"
-                      to={
-                        data.owner.id === me?.id
-                          ? '/profile'
-                          : `/users/${data.owner.id}`
-                      }
+                      to={ownerPath}
                     />
                   </div>
                 )}
                 <div className="row">
-                  {data.item.ownerId === me?.id && (
-                    <ButtonLink
-                      to={`/items/${itemId}/edit`}
-                      variant="secondary"
-                    >
-                      Edit item
-                    </ButtonLink>
+                  {ownsItem && (
+                    <>
+                      <ButtonLink to={`/items/${itemId}/edit`} variant="secondary">
+                        Edit item
+                      </ButtonLink>
+                      <Button
+                        variant="secondary"
+                        className="item-delete"
+                        disabled={busy}
+                        onClick={() => setDeleteItemId(data.item.id)}
+                      >
+                        Delete item
+                      </Button>
+                    </>
                   )}
                   <Button
                     variant="secondary"
@@ -139,7 +145,8 @@ export function ItemDetailsPage() {
                     aria-pressed={data.social.saved}
                     onClick={() => void action('save')}
                   >
-                    {data.social.saved ? '★ Saved' : '☆ Save'}
+                    <Icon name="bookmark" filled={data.social.saved} />
+                    {data.social.saved ? 'Saved' : 'Save'}
                   </Button>
                   <Button
                     variant="secondary"
@@ -153,9 +160,13 @@ export function ItemDetailsPage() {
                 </div>
               </div>
             </div>
-            {error && <StatusMessage tone="error">{error}</StatusMessage>}
-            <section className="narrow stack">
-              <Text variant="h2">Comments · {data.comments.length}</Text>
+            <section
+              className="item-comments narrow stack"
+              aria-labelledby="item-comments-heading"
+            >
+              <Text variant="h2" id="item-comments-heading">
+                Comments · {data.comments.length}
+              </Text>
               {data.comments.length ? (
                 <div>
                   {data.comments.map((c) => (
@@ -174,10 +185,7 @@ export function ItemDetailsPage() {
                   ))}
                 </div>
               ) : (
-                <EmptyState
-                  title="Start a conversation"
-                  description="Share your thoughts about this item."
-                />
+                <EmptyState title="Be the first to comment." variant="compact" />
               )}
               <form onSubmit={submit} className="form">
                 <Textarea
@@ -194,9 +202,20 @@ export function ItemDetailsPage() {
                 </div>
               </form>
             </section>
+            {ownsItem && deleteItemId === data.item.id && (
+              <DeleteItemDialog
+                item={data.item}
+                onCancel={() => setDeleteItemId(undefined)}
+                onDeleted={() =>
+                  navigate(`/shelves/${data.item.shelfId}`, {
+                    replace: true,
+                  })
+                }
+              />
+            )}
           </div>
         )
-      }
+      }}
     </LoadBoundary>
   )
 }

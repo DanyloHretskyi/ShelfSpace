@@ -1,21 +1,26 @@
-import type { Comment, Item, Session } from '../../domain/types'
+import type { Comment, Item, Session, User } from '../../domain/types'
 import type {
   CreateItemInput,
+  ItemCounts,
   ProfileInput,
   SearchQuery,
+  SearchResults,
   ShelfSpaceApi,
   CreateShelfInput,
-  CreatePositionInput,
 } from '../types'
 import {
   demoCredentials,
   seedComments,
+  seedFollows,
   seedItems,
   seedShelves,
   seedUsers,
-  seedPositions,
 } from './data'
 import { CATEGORIES } from '../catalog'
+import {
+  RegistrationValidationError,
+  validateRegistration,
+} from '../registration'
 
 const copy = <T>(value: T): T => structuredClone(value)
 const id = () => crypto.randomUUID()
@@ -25,7 +30,6 @@ export class InMemoryMockApi implements ShelfSpaceApi {
   private shelves = copy(seedShelves)
   private items = copy(seedItems)
   private comments = copy(seedComments)
-  private positions = copy(seedPositions)
   private categories = [...CATEGORIES]
   private session: Session = { userId: null }
   private credentials = new Map([
@@ -34,7 +38,9 @@ export class InMemoryMockApi implements ShelfSpaceApi {
   private saved = new Map<string, Set<string>>([
     ['olena', new Set(['coltrane', 'camera'])],
   ])
-  private follows = new Map<string, Set<string>>()
+  private follows = new Map<string, Set<string>>(
+    seedFollows.map(([userId, following]) => [userId, new Set(following)]),
+  )
   private reactions = new Map<string, Set<string>>()
   private me() {
     if (!this.session.userId) throw new Error('Log in to your account.')
@@ -57,22 +63,18 @@ export class InMemoryMockApi implements ShelfSpaceApi {
     const normalized = email.trim().toLowerCase()
     const user = this.users.find((u) => u.email === normalized)
     if (!user || this.credentials.get(normalized) !== password)
-      throw new Error('Authorization error. Check your email and password.')
+      throw new Error('Check your email and password.')
     this.session = { userId: user.id }
     return copy(this.session)
   }
   async register(name: string, email: string, password: string) {
     const normalized = email.trim().toLowerCase()
-    if (
-      !name.trim() ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) ||
-      password.length < 8
-    )
-      throw new Error(
-        'Enter your name, a valid email, and a password of at least 8 characters.',
-      )
+    const errors = validateRegistration(name, normalized, password)
+    if (Object.keys(errors).length) throw new RegistrationValidationError(errors)
     if (this.users.some((u) => u.email === normalized))
-      throw new Error('This email is already registered.')
+      throw new RegistrationValidationError({
+        email: 'This email is already registered.',
+      })
     const userId = id()
     this.users.push({
       id: userId,
@@ -81,7 +83,6 @@ export class InMemoryMockApi implements ShelfSpaceApi {
       avatarUrl: '',
       bio: '',
       interests: [],
-      followerCount: 0,
     })
     this.credentials.set(normalized, password)
     this.shelves.push({
@@ -101,14 +102,15 @@ export class InMemoryMockApi implements ShelfSpaceApi {
     return copy(this.session)
   }
   async getUser(userId: string) {
-    return copy(this.users.find((u) => u.id === userId))
+    const user = this.users.find((entry) => entry.id === userId)
+    return user && copy(this.withFollowerCount(user))
   }
   async updateProfile(input: ProfileInput) {
     const userId = this.me()
     if (!input.name.trim()) throw new Error('Enter your name.')
     const user = this.users.find((u) => u.id === userId)!
     Object.assign(user, copy(input), { name: input.name.trim() })
-    return copy(user)
+    return copy(this.withFollowerCount(user))
   }
   async getShelves(ownerId?: string) {
     return copy(this.shelves.filter((s) => !ownerId || s.ownerId === ownerId))
@@ -145,27 +147,6 @@ export class InMemoryMockApi implements ShelfSpaceApi {
     this.shelves.push(shelf)
     return copy(shelf)
   }
-  async getPositions(shelfId: string) {
-    if (!this.shelves.some((s) => s.id === shelfId))
-      throw new Error('Shelf not found.')
-    return copy(this.positions.filter((p) => p.shelfId === shelfId))
-  }
-  async createPosition(shelfId: string, input: CreatePositionInput) {
-    this.ownShelf(shelfId)
-    const code = input.code.trim()
-    if (!code || code.length > 12)
-      throw new Error('Enter a position code of 1–12 characters.')
-    if (
-      this.positions.some(
-        (p) =>
-          p.shelfId === shelfId && p.code.toLowerCase() === code.toLowerCase(),
-      )
-    )
-      throw new Error('This shelf already has that position code.')
-    const position = { id: id(), shelfId, code, label: input.label?.trim() }
-    this.positions.push(position)
-    return copy(position)
-  }
   async getCategories() {
     return copy(this.categories)
   }
@@ -197,6 +178,7 @@ export class InMemoryMockApi implements ShelfSpaceApi {
     const item = {
       ...copy(input),
       name: input.name.trim(),
+      description: input.description?.trim() ?? '',
       id: id(),
       ownerId: userId,
       order: this.items.filter((i) => i.shelfId === input.shelfId).length,
@@ -208,20 +190,13 @@ export class InMemoryMockApi implements ShelfSpaceApi {
   private validateItem(input: CreateItemInput) {
     this.ownShelf(input.shelfId)
     if (
-      ![input.imageUrl, input.name, input.description, input.category].every(
+      ![input.imageUrl, input.name, input.category].every(
         (v) => typeof v === 'string' && v.trim(),
       )
     )
       throw new Error('Complete the required item fields.')
     if (!this.categories.includes(input.category))
       throw new Error('Select an existing category or add a custom category.')
-    if (
-      input.positionId &&
-      !this.positions.some(
-        (p) => p.id === input.positionId && p.shelfId === input.shelfId,
-      )
-    )
-      throw new Error('Select a position belonging to the selected shelf.')
   }
   async updateItem(itemId: string, input: CreateItemInput): Promise<Item> {
     const item = this.item(itemId)
@@ -233,9 +208,25 @@ export class InMemoryMockApi implements ShelfSpaceApi {
       previousShelf === input.shelfId
         ? item.order
         : this.items.filter((i) => i.shelfId === input.shelfId).length
-    Object.assign(item, copy(input), { name: input.name.trim(), order })
+    Object.assign(item, copy(input), {
+      name: input.name.trim(),
+      description: input.description?.trim() ?? item.description,
+      order,
+    })
     if (previousShelf !== item.shelfId) this.normalizeOrder(previousShelf)
     return copy(item)
+  }
+  async deleteItem(itemId: string): Promise<void> {
+    const userId = this.me()
+    const item = this.item(itemId)
+    if (item.ownerId !== userId)
+      throw new Error('You can only delete your own items.')
+
+    this.items = this.items.filter((entry) => entry.id !== itemId)
+    this.comments = this.comments.filter((comment) => comment.itemId !== itemId)
+    this.reactions.delete(itemId)
+    for (const savedItems of this.saved.values()) savedItems.delete(itemId)
+    this.normalizeOrder(item.shelfId)
   }
   private normalizeOrder(shelfId: string) {
     this.items
@@ -261,7 +252,7 @@ export class InMemoryMockApi implements ShelfSpaceApi {
       items[index].order,
     ]
   }
-  async search(query: SearchQuery) {
+  async search(query: SearchQuery): Promise<SearchResults> {
     const keyword = query.keyword?.trim().toLocaleLowerCase('en') ?? ''
     const match = (values: string[]) =>
       values.join(' ').toLocaleLowerCase('en').includes(keyword)
@@ -277,18 +268,29 @@ export class InMemoryMockApi implements ShelfSpaceApi {
           )),
     )
     const filtered = Boolean(query.category || query.tag)
+    const counts = this.readItemCounts(items.map(({ id }) => id))
+    const savedItems = this.saved.get(this.session.userId ?? '')
+
     return copy({
       items,
+      itemActivity: Object.fromEntries(
+        items.map(({ id }) => [
+          id,
+          { ...counts[id], saved: savedItems?.has(id) ?? false },
+        ] as const),
+      ),
       shelves: this.shelves.filter(
         (s) =>
           match([s.title, s.description]) &&
           (!filtered || items.some((i) => i.shelfId === s.id)),
       ),
-      users: this.users.filter(
-        (u) =>
-          match([u.name, u.bio, ...u.interests]) &&
-          (!filtered || items.some((i) => i.ownerId === u.id)),
-      ),
+      users: this.users
+        .filter(
+          (u) =>
+            match([u.name, u.bio, ...u.interests]) &&
+            (!filtered || items.some((i) => i.ownerId === u.id)),
+        )
+        .map((user) => this.withFollowerCount(user)),
     })
   }
   async getSaved() {
@@ -305,21 +307,72 @@ export class InMemoryMockApi implements ShelfSpaceApi {
       reactionCount: this.reactions.get(itemId)?.size ?? 0,
     }
   }
-  async isFollowing(userId: string) {
-    return Boolean(this.follows.get(this.session.userId ?? '')?.has(userId))
+  private readItemCounts(itemIds: string[]): Record<string, ItemCounts> {
+    const ids = new Set(itemIds)
+    const commentCounts = new Map<string, number>()
+    for (const { itemId } of this.comments) {
+      if (ids.has(itemId))
+        commentCounts.set(itemId, (commentCounts.get(itemId) ?? 0) + 1)
+    }
+
+    return Object.fromEntries(
+      [...ids].map((id) => [
+        id,
+        {
+          commentCount: commentCounts.get(id) ?? 0,
+          reactionCount: this.reactions.get(id)?.size ?? 0,
+        },
+      ] as const),
+    )
+  }
+  async getItemCounts(itemIds: string[]) {
+    return this.readItemCounts(itemIds)
   }
   async toggleSaved(itemId: string) {
     const userId = this.me()
     this.item(itemId)
     return this.toggle(this.saved, userId, itemId)
   }
-  async toggleFollow(userId: string) {
-    const me = this.me()
-    const user = this.users.find((u) => u.id === userId)
-    if (!user || userId === me)
+  private followerIds(userId: string) {
+    const followers = new Set<string>()
+    for (const [followerId, following] of this.follows) {
+      if (following.has(userId)) followers.add(followerId)
+    }
+    return followers
+  }
+  private withFollowerCount(user: Omit<User, 'followerCount'>): User {
+    return { ...user, followerCount: this.followerIds(user.id).size }
+  }
+  private collectorSummaries(ids: ReadonlySet<string> | undefined) {
+    return this.users
+      .filter((user) => ids?.has(user.id))
+      .map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl }))
+  }
+  async getFollowers(userId: string) {
+    return this.collectorSummaries(this.followerIds(userId))
+  }
+  async getFollowing(userId: string) {
+    return this.collectorSummaries(this.follows.get(userId))
+  }
+  async isFollowing(userId: string) {
+    return this.follows.get(this.session.userId ?? '')?.has(userId) ?? false
+  }
+  private updateFollow(followerId: string, userId: string, active: boolean) {
+    if (userId === followerId || !this.users.some((user) => user.id === userId))
       throw new Error('You cannot follow this profile.')
-    const active = this.toggle(this.follows, me, userId)
-    user.followerCount += active ? 1 : -1
+
+    const following = this.follows.get(followerId) ?? new Set<string>()
+    if (active) following.add(userId)
+    else following.delete(userId)
+    this.follows.set(followerId, following)
+  }
+  async setFollowing(userId: string, active: boolean) {
+    this.updateFollow(this.me(), userId, active)
+  }
+  async toggleFollow(userId: string) {
+    const followerId = this.me()
+    const active = !this.follows.get(followerId)?.has(userId)
+    this.updateFollow(followerId, userId, active)
     return active
   }
   async toggleReaction(itemId: string) {

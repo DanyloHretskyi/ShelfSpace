@@ -3,18 +3,18 @@ import type {
   Item,
   Session,
   Shelf,
-  ShelfPosition,
   User,
 } from '../../domain/types'
 import type {
+  CollectorSummary,
   CreateItemInput,
+  ItemCounts,
   ProfileInput,
   SearchQuery,
   SearchResults,
   ShelfSpaceApi,
   SocialState,
   CreateShelfInput,
-  CreatePositionInput,
 } from '../types'
 
 // Future REST adapter; deliberately not selected by createApi().
@@ -73,18 +73,6 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
   createShelf(input: CreateShelfInput) {
     return this.request<Shelf>('/shelves', 'POST', input)
   }
-  getPositions(shelfId: string) {
-    return this.request<ShelfPosition[]>(
-      `/shelves/${encodeURIComponent(shelfId)}/positions`,
-    )
-  }
-  createPosition(shelfId: string, input: CreatePositionInput) {
-    return this.request<ShelfPosition>(
-      `/shelves/${encodeURIComponent(shelfId)}/positions`,
-      'POST',
-      input,
-    )
-  }
   getCategories() {
     return this.request<string[]>('/categories')
   }
@@ -109,6 +97,9 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
       input,
     )
   }
+  deleteItem(id: string) {
+    return this.request<void>(`/items/${encodeURIComponent(id)}`, 'DELETE')
+  }
   moveItem(id: string, direction: 'up' | 'down') {
     return this.request<void>(
       `/items/${encodeURIComponent(id)}/order`,
@@ -129,8 +120,29 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
   getSocialState(id: string) {
     return this.request<SocialState>(`/items/${encodeURIComponent(id)}/social`)
   }
+  getItemCounts(itemIds: string[]) {
+    return this.request<Record<string, ItemCounts>>('/items/counts', 'POST', {
+      itemIds,
+    })
+  }
+  getFollowers(id: string) {
+    return this.request<CollectorSummary[]>(
+      `/users/${encodeURIComponent(id)}/followers`,
+    )
+  }
+  getFollowing(id: string) {
+    return this.request<CollectorSummary[]>(
+      `/users/${encodeURIComponent(id)}/followed-users`,
+    )
+  }
   isFollowing(id: string) {
     return this.request<boolean>(`/users/${encodeURIComponent(id)}/following`)
+  }
+  setFollowing(id: string, following: boolean) {
+    return this.request<void>(
+      `/users/${encodeURIComponent(id)}/follow`,
+      following ? 'PUT' : 'DELETE',
+    )
   }
   toggleSaved(id: string) {
     return this.request<boolean>(

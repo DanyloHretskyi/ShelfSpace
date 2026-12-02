@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Item, Shelf } from '../domain/types'
 import type { CreateItemInput } from '../services/types'
-import { useApi } from '../app/providers/contexts'
-import { useLoad } from '../app/useLoad'
+import { useApi, useToast } from '../app/providers/contexts'
+import { useCancelOnEscape } from '../app/useCancelOnEscape'
 import {
   Button,
   ImagePicker,
@@ -12,34 +12,39 @@ import {
   Input,
   Select,
   StatusMessage,
-  Text,
   Textarea,
+  type ToastProps,
 } from '../ui'
 import type { ImageStatus } from '../ui/ImagePicker/ImagePicker'
 import { validateImage } from '../ui/ImagePicker/imageValidation'
 import { ShelfCreate } from './ShelfCreate'
+
+const profileItemsPath = '/profile?tab=items'
 
 export function ItemForm({
   initialShelfId,
   shelves: initialShelves,
   categories: initialCategories,
   item,
+  returnToProfile = false,
 }: {
-  initialShelfId: string
+  initialShelfId?: string
   shelves: Shelf[]
   categories: string[]
   item?: Item
+  returnToProfile?: boolean
 }) {
   const api = useApi()
   const navigate = useNavigate()
+  const showToast = useToast()
+  const openedFromProfile = returnToProfile || !initialShelfId
   const [form, setForm] = useState({
     imageUrl: item?.imageUrl ?? '',
     name: item?.name ?? '',
     description: item?.description ?? '',
     category: item?.category ?? '',
     tags: item?.tags.join(', ') ?? '',
-    shelfId: initialShelfId,
-    positionId: item?.positionId ?? '',
+    shelfId: initialShelfId ?? '',
   })
   const [shelves, setShelves] = useState(initialShelves)
   const [categories, setCategories] = useState(initialCategories)
@@ -50,24 +55,38 @@ export function ItemForm({
     busy: false,
     error: '',
   })
-  const errorRef = useRef<HTMLDivElement>(null)
-  const positions = useLoad(`positions-${form.shelfId}`, () =>
-    api.getPositions(form.shelfId),
-  )
+  useCancelOnEscape(cancel, busy)
+
   const change = (key: keyof typeof form, value: string) =>
     setForm((previous) => ({ ...previous, [key]: value }))
-  async function submit(event: FormEvent) {
+  function returnWithToast(to: string, message: string, tone: ToastProps['tone']) {
+    showToast(message, tone)
+    navigate(to)
+  }
+  function cancel() {
+    returnWithToast(
+      openedFromProfile ? profileItemsPath : `/shelves/${initialShelfId}`,
+      item ? 'Changes canceled.' : 'Changes canceled. No item was saved.',
+      'neutral',
+    )
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || imageStatus.busy || positions.loading) return
+    if (busy || imageStatus.busy) return
     const next: Record<string, string> = {}
-    for (const key of ['name', 'description', 'category', 'shelfId'] as const)
+    for (const key of ['name', 'shelfId', 'category'] as const)
       if (!form[key].trim()) next[key] = 'This field is required.'
     const imageError = imageStatus.error || validateImage(form.imageUrl)
     if (imageError) next.imageUrl = imageError
     setErrors(next)
     setError('')
     if (Object.keys(next).length) {
-      requestAnimationFrame(() => errorRef.current?.focus())
+      const formElement = event.currentTarget
+      requestAnimationFrame(() => {
+        formElement
+          .querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')
+          ?.focus()
+      })
       return
     }
     setBusy(true)
@@ -75,7 +94,6 @@ export function ItemForm({
       const input: CreateItemInput = {
         ...form,
         imageUrl: form.imageUrl.trim(),
-        positionId: form.positionId || undefined,
         tags: [
           ...new Set(
             form.tags
@@ -88,9 +106,16 @@ export function ItemForm({
       const saved = item
         ? await api.updateItem(item.id, input)
         : await api.createItem(input)
-      navigate(`/shelves/${saved.shelfId}`, {
-        state: { outcome: item ? 'updated' : 'success', itemName: saved.name },
-      })
+      const message = item
+        ? `Item “${saved.name}” updated.`
+        : openedFromProfile
+          ? `“${saved.name}” added to your collection.`
+          : `Item “${saved.name}” added to the shelf.`
+      returnWithToast(
+        openedFromProfile ? profileItemsPath : `/shelves/${saved.shelfId}`,
+        message,
+        'success',
+      )
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save this item.')
     } finally {
@@ -98,16 +123,9 @@ export function ItemForm({
     }
   }
   return (
-    <form className="panel form" onSubmit={submit} noValidate>
-      {Object.keys(errors).length > 0 && (
-        <div ref={errorRef} tabIndex={-1}>
-          <StatusMessage tone="error">
-            Check the highlighted fields, then save your item again.
-          </StatusMessage>
-        </div>
-      )}
+    <form className="panel form item-form" onSubmit={submit} noValidate>
       <div className="form-grid">
-        <div className="stack">
+        <div className="form">
           <ImagePicker
             value={form.imageUrl}
             onChange={(value) => change('imageUrl', value)}
@@ -116,9 +134,13 @@ export function ItemForm({
             onStatusChange={setImageStatus}
             disabled={busy}
           />
-          <Text variant="caption" muted>
-            Choose one image source. A local upload never needs a URL.
-          </Text>
+          <Textarea
+            label="Description (optional)"
+            value={form.description}
+            onChange={(e) => change('description', e.target.value)}
+            maxLength={3000}
+            rows={3}
+          />
         </div>
         <div className="form">
           <Input
@@ -128,13 +150,33 @@ export function ItemForm({
             error={errors.name}
             maxLength={120}
           />
-          <Textarea
-            label="Description *"
-            value={form.description}
-            onChange={(e) => change('description', e.target.value)}
-            error={errors.description}
-            maxLength={3000}
-          />
+          <div className="stack-small">
+            <Select
+              label="Shelf *"
+              value={form.shelfId}
+              disabled={busy}
+              onChange={(e) => change('shelfId', e.target.value)}
+              error={errors.shelfId}
+            >
+              {!initialShelfId && (
+                <option value="" disabled>
+                  Select a shelf
+                </option>
+              )}
+              {shelves.map((shelf) => (
+                <option key={shelf.id} value={shelf.id}>
+                  {shelf.title}
+                </option>
+              ))}
+            </Select>
+            <ShelfCreate
+              disabled={busy}
+              onCreated={(shelf) => {
+                setShelves((previous) => [...previous, shelf])
+                change('shelfId', shelf.id)
+              }}
+            />
+          </div>
           <div className="stack-small">
             <Select
               label="Category *"
@@ -172,111 +214,21 @@ export function ItemForm({
             onChange={(e) => change('tags', e.target.value)}
             hint="Separate tags with commas."
           />
-          <div className="stack-small">
-            <Select
-              label="Shelf *"
-              value={form.shelfId}
-              disabled={busy}
-              onChange={(e) =>
-                setForm((previous) => ({
-                  ...previous,
-                  shelfId: e.target.value,
-                  positionId: '',
-                }))
-              }
-              error={errors.shelfId}
-            >
-              {shelves.map((shelf) => (
-                <option key={shelf.id} value={shelf.id}>
-                  {shelf.title}
-                </option>
-              ))}
-            </Select>
-            <ShelfCreate
-              disabled={busy}
-              onCreated={(shelf) => {
-                setShelves((previous) => [...previous, shelf])
-                setForm((previous) => ({
-                  ...previous,
-                  shelfId: shelf.id,
-                  positionId: '',
-                }))
-              }}
-            />
-          </div>
-          <div className="stack-small">
-            <Select
-              label="Position"
-              value={form.positionId}
-              disabled={busy || positions.loading || Boolean(positions.error)}
-              onChange={(e) => change('positionId', e.target.value)}
-              hint="Optional. Positions label a location; move controls set display order."
-            >
-              <option value="">
-                {positions.loading ? 'Loading positions…' : 'No position'}
-              </option>
-              {!positions.loading &&
-                positions.data?.map((position) => (
-                  <option key={position.id} value={position.id}>
-                    {position.code}
-                    {position.label ? ` — ${position.label}` : ''}
-                  </option>
-                ))}
-            </Select>
-            {positions.error && (
-              <StatusMessage tone="error">
-                {positions.error}
-                <Button variant="ghost" onClick={positions.reload}>
-                  Retry
-                </Button>
-              </StatusMessage>
-            )}
-            <InlineCreate
-              label="+ Add new position"
-              disabled={busy || positions.loading}
-              fields={[
-                {
-                  key: 'code',
-                  label: 'Short code',
-                  placeholder: 'A1',
-                  required: true,
-                  maxLength: 12,
-                },
-                {
-                  key: 'label',
-                  label: 'Label (optional)',
-                  placeholder: 'Top left',
-                  maxLength: 80,
-                },
-              ]}
-              onCreate={async (values) => {
-                const position = await api.createPosition(form.shelfId, {
-                  code: values.code,
-                  label: values.label,
-                })
-                change('positionId', position.id)
-                positions.reload()
-              }}
-            />
-          </div>
         </div>
       </div>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
       <div className="form-actions">
         <Button
           type="submit"
-          disabled={busy || imageStatus.busy || positions.loading}
+          disabled={busy || imageStatus.busy}
         >
           {busy ? 'Saving…' : item ? 'Save changes' : 'Save item'}
         </Button>
         <Button
           variant="secondary"
           disabled={busy}
-          onClick={() =>
-            navigate(`/shelves/${initialShelfId}`, {
-              state: { outcome: 'cancel' },
-            })
-          }
+          onClick={cancel}
+          aria-keyshortcuts="Escape"
         >
           Cancel
         </Button>

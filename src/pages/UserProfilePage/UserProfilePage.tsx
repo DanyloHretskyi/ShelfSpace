@@ -1,106 +1,83 @@
-import { useState } from 'react'
-import { Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useParams } from 'react-router-dom'
 import { useApi, useSession } from '../../app/providers/contexts'
+import { useFollowCollector } from '../../app/useFollowCollector'
 import { useLoad } from '../../app/useLoad'
-import { Button, EmptyState, ProfileHeader, StatusMessage } from '../../ui'
-import { ItemsGrid, LoadBoundary, NotFound, ShelvesGrid } from '../shared'
+import { useProfileView } from '../../app/useProfileView'
+import { Button, ConfirmationDialog, ProfileHeader } from '../../ui'
+import { ProfileCollection } from '../ProfileCollection'
+import { LoadBoundary, NotFound } from '../shared'
 export function UserProfilePage() {
   const { userId = '' } = useParams()
   const api = useApi()
   const { user: me } = useSession()
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [params, setParams] = useSearchParams()
-  const view = params.get('tab') === 'items' ? 'items' : 'shelves'
-  const setView = (tab: 'shelves' | 'items') =>
-    setParams({ tab }, { replace: true })
-  const state = useLoad(`user-${userId}`, async () => ({
-    user: await api.getUser(userId),
-    shelves: await api.getShelves(userId),
-    items: (await api.getItems()).filter((item) => item.ownerId === userId),
-    following: await api.isFollowing(userId),
-  }))
-  if (userId === me?.id) return <Navigate to="/profile" replace />
-  async function follow() {
-    setBusy(true)
-    setError('')
-    try {
-      await api.toggleFollow(userId)
-      state.reload()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update your follow.')
-    } finally {
-      setBusy(false)
+  const { search } = useLocation()
+  const { view, setView } = useProfileView()
+  const state = useLoad(`user-${userId}-${me?.id}`, async () => {
+    const user = await api.getUser(userId)
+    if (!user) return null
+    const [shelves, items, followers, following, myFollowing] = await Promise.all([
+      api.getShelves(userId),
+      api.getItems(),
+      api.getFollowers(userId),
+      api.getFollowing(userId),
+      api.getFollowing(me!.id),
+    ])
+    return {
+      user,
+      shelves,
+      items: items.filter((item) => item.ownerId === userId),
+      followers,
+      following,
+      followedIds: new Set(myFollowing.map(({ id }) => id)),
     }
-  }
+  })
+  const { getFollowAction, unfollowConfirmation } = useFollowCollector(state.reload)
+
+  if (userId === me?.id) return <Navigate to={`/profile${search}`} replace />
+
   return (
     <LoadBoundary state={state}>
-      {({ user, shelves, items, following }) =>
-        !user ? (
-          <NotFound title="Collector not found" />
-        ) : (
+      {(data) => {
+        if (!data) return <NotFound title="Collector not found" />
+        const { user, shelves, items, followers, following, followedIds } = data
+        const follow = getFollowAction(user, followedIds.has(user.id))
+        return (
           <div className="stack">
             <ProfileHeader
-              user={user}
+              user={{ ...user, followerCount: followers.length }}
               shelfCount={shelves.length}
               itemCount={items.length}
               action={
-                <Button
-                  variant={following ? 'secondary' : 'primary'}
-                  disabled={busy}
-                  aria-pressed={following}
-                  onClick={follow}
-                >
-                  {following ? 'Following' : 'Follow'}
-                </Button>
+                follow && (
+                  <Button
+                    variant={follow.following ? 'secondary' : 'primary'}
+                    disabled={follow.busy}
+                    aria-pressed={follow.following}
+                    title={follow.following ? 'Unfollow' : 'Follow'}
+                    onClick={follow.onToggle}
+                  >
+                    {follow.following ? 'Following' : 'Follow'}
+                  </Button>
+                )
               }
             />
-            {error && <StatusMessage tone="error">{error}</StatusMessage>}
-            <section
-              className="panel profile-content stack"
-              aria-label="Profile collection"
-            >
-              <div
-                className="row"
-                role="group"
-                aria-label="Profile collection view"
-              >
-                <Button
-                  variant="ghost"
-                  aria-pressed={view === 'shelves'}
-                  onClick={() => setView('shelves')}
-                >
-                  Shelves · {shelves.length}
-                </Button>
-                <Button
-                  variant="ghost"
-                  aria-pressed={view === 'items'}
-                  onClick={() => setView('items')}
-                >
-                  Items · {items.length}
-                </Button>
-              </div>
-              {view === 'shelves' ? (
-                shelves.length ? (
-                  <ShelvesGrid shelves={shelves} items={items} />
-                ) : (
-                  <EmptyState
-                    title="A collection in the making"
-                    description="This collector has no shelves yet."
-                  />
-                )
-              ) : items.length ? (
-                <ItemsGrid items={items} users={[user]} visual />
-              ) : (
-                <EmptyState
-                  title="No items yet"
-                  description="This collector's finds will appear here."
-                />
-              )}
-            </section>
+            {unfollowConfirmation && <ConfirmationDialog {...unfollowConfirmation} />}
+            <ProfileCollection
+              profile={user}
+              viewerId={me!.id}
+              shelves={shelves}
+              items={items}
+              followers={followers}
+              following={following}
+              view={view}
+              onViewChange={setView}
+              followForCollector={(collector) =>
+                getFollowAction(collector, followedIds.has(collector.id))
+              }
+            />
           </div>
         )
-      }
+      }}
     </LoadBoundary>
   )
 }

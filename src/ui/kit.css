@@ -166,6 +166,27 @@ textarea.control {
   background: var(--color-surface-raised);
   box-shadow: inset 0 -2px var(--color-primary);
 }
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.breadcrumbs > li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.breadcrumbs [aria-hidden='true'],
+.breadcrumbs [aria-current='page'] {
+  color: var(--color-text-muted);
+}
 .card {
   display: block;
   background: var(--color-surface);
@@ -191,6 +212,48 @@ a.card:hover {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.item-card-with-counts {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+}
+.item-card-with-counts .card-image {
+  flex-shrink: 0;
+}
+.item-card-with-counts .card-body {
+  flex: 1;
+}
+.item-card-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-start: auto;
+}
+.item-card-footer > .text-caption {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-card-counts {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font: var(--type-caption);
+}
+.item-card-counts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.item-card-counts .icon {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
 }
 .icon {
   width: 22px;
@@ -235,6 +298,67 @@ a.card:hover {
 .visual-card .text-caption {
   color: var(--color-text);
 }
+.visual-card-bookmark,
+.visual-card-counts {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  padding: var(--space-1);
+  background: var(--color-surface-raised);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.visual-card-bookmark {
+  inset-inline-end: var(--space-2);
+  color: var(--color-primary);
+}
+.visual-card-counts {
+  inset-inline-start: var(--space-2);
+  max-inline-size: calc(100% - var(--space-4));
+  justify-content: flex-start;
+  margin-inline-start: 0;
+}
+.visual-card-bookmark .icon {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
+.visual-card-bookmark + .card-body .text-caption {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.item-card-with-actions {
+  position: relative;
+}
+.item-card-actions {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  display: flex;
+  gap: var(--space-1);
+}
+.item-card-actions .button {
+  inline-size: 44px;
+  padding: var(--space-2);
+}
+.item-card-actions .button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 480px) {
+  .item-card-with-actions:has(.visual-card-counts) .item-card-actions {
+    inset-block-start: calc(var(--space-6) + var(--space-4));
+  }
+}
+@media (hover: hover) {
+  .item-card-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .item-card-with-actions:is(:hover, :focus-within) .item-card-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 .image-picker {
   min-width: 0;
 }
@@ -259,11 +383,29 @@ a.card:hover {
   min-width: 44px;
   padding: var(--space-2);
 }
+.button.item-delete,
+.button.item-delete:hover:not(:disabled) {
+  color: var(--color-error);
+}
 .card-bottom {
   display: flex;
   justify-content: space-between;
   gap: 8px;
   align-items: center;
+}
+.card-bottom > .tag {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.card-saved .icon {
+  flex-shrink: 0;
+  width: var(--space-4);
+  height: var(--space-4);
 }
 .avatar {
   flex-shrink: 0;
@@ -287,6 +429,43 @@ a.card:hover {
   align-items: center;
   gap: 16px;
   color: var(--color-text);
+}
+.collector-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  block-size: 100%;
+}
+.collector-card .profile-preview {
+  flex: 1;
+  min-inline-size: 0;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.collector-card .profile-preview > div {
+  min-inline-size: 0;
+}
+.collector-card > .button {
+  --follow-button-size: calc(var(--space-8) + var(--space-1));
+  flex: 0 0 var(--follow-button-size);
+  min-block-size: var(--follow-button-size);
+  margin-inline-end: var(--space-2);
+  padding: var(--space-1);
+  border-color: color-mix(in srgb, var(--color-secondary) 50%, var(--color-border));
+  color: color-mix(in srgb, var(--color-primary) 45%, var(--color-secondary));
+}
+.collector-card > .button .icon {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
+@media (pointer: coarse) {
+  .collector-card > .button {
+    --follow-button-size: 44px;
+  }
+}
+.collector-card > .button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .tag {
   display: inline-block;
@@ -315,6 +494,39 @@ a.card:hover {
 .status-warning {
   color: var(--color-warning);
 }
+.toast {
+  position: fixed;
+  z-index: 10;
+  inset-inline-start: var(--space-4);
+  inset-block-end: max(var(--space-4), env(safe-area-inset-bottom, 0px));
+  max-inline-size: calc(100% - var(--space-8));
+  pointer-events: none;
+}
+.toast-message {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-sm);
+  font: var(--type-caption);
+  overflow-wrap: anywhere;
+  animation: toast-enter 150ms ease-out;
+}
+.toast-success > .toast-message {
+  color: var(--color-success);
+  border-color: currentColor;
+}
+.toast-error > .toast-message {
+  color: var(--color-error);
+  border-color: currentColor;
+}
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
 .empty {
   padding: 48px 24px;
   border: 1px dashed var(--color-border);
@@ -324,6 +536,11 @@ a.card:hover {
   align-items: flex-start;
   gap: 12px;
   background: var(--color-surface);
+}
+.empty-compact {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
 }
 .empty-icon {
   color: var(--color-primary);

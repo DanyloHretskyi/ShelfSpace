@@ -1,18 +1,16 @@
-import { Button, ButtonLink } from '../Button/Button'
+import { Button } from '../Button/Button'
 export function ItemOrderControls({
-  itemId,
   name,
   first,
   last,
   busy,
   onMove,
 }: {
-  itemId: string
   name: string
   first: boolean
   last: boolean
   busy?: boolean
-  onMove: (direction: 'up' | 'down') => void
+  onMove: (direction: 'left' | 'right') => void
 }) {
   return (
     <div
@@ -23,24 +21,21 @@ export function ItemOrderControls({
       <Button
         variant="ghost"
         disabled={first || busy}
-        aria-label={`Move ${name} up`}
-        title="Move up"
-        onClick={() => onMove('up')}
+        aria-label={`Move ${name} left`}
+        title="Move left"
+        onClick={() => onMove('left')}
       >
-        ↑
+        ←
       </Button>
       <Button
         variant="ghost"
         disabled={last || busy}
-        aria-label={`Move ${name} down`}
-        title="Move down"
-        onClick={() => onMove('down')}
+        aria-label={`Move ${name} right`}
+        title="Move right"
+        onClick={() => onMove('right')}
       >
-        ↓
+        →
       </Button>
-      <ButtonLink variant="ghost" to={`/items/${itemId}/edit`}>
-        Edit
-      </ButtonLink>
     </div>
   )
 }
