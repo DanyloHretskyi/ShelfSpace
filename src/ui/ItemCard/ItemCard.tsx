@@ -36,6 +36,11 @@ export function ItemCard({
         alt={item.name}
         loading="lazy"
       />
+      {visual && saved && (
+        <span className="visual-card-bookmark">
+          <Icon name="bookmark" filled />
+        </span>
+      )}
       <div className="card-body">
         {!visual && (
           <div className="card-bottom">
@@ -49,7 +54,7 @@ export function ItemCard({
           </div>
         )}
         <Text variant="h3">{item.name}</Text>
-        {!visual && (
+        {(!visual || saved) && (
           <Text variant="caption" muted>
             {ownerName}
           </Text>

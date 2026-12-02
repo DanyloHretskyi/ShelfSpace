@@ -20,6 +20,7 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 export const Saved: Story = { args: { saved: true } }
 export const VisualGrid: Story = { args: { visual: true } }
+export const SavedVisualGrid: Story = { args: { visual: true, saved: true } }
 export const WithActions: Story = {
   args: {
     visual: true,

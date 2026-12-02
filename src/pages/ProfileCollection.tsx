@@ -11,6 +11,7 @@ export function ProfileCollection({
   viewerId,
   shelves,
   items,
+  saved,
   followers,
   following,
   view,
@@ -23,6 +24,7 @@ export function ProfileCollection({
   viewerId: string
   shelves: Shelf[]
   items: Item[]
+  saved?: { items: Item[]; users: User[] }
   followers: CollectorSummary[]
   following: CollectorSummary[]
   view: ProfileView
@@ -32,12 +34,22 @@ export function ProfileCollection({
   actionsForItem?: (item: Item) => ItemCardActions | undefined
 }) {
   const isOwnProfile = profile.id === viewerId
-  const views = [
+  const savedCollection = isOwnProfile ? saved : undefined
+  const views: { id: ProfileView; label: string; count: number }[] = [
     { id: 'shelves', label: 'Shelves', count: shelves.length },
     { id: 'items', label: 'Items', count: items.length },
+    ...(savedCollection
+      ? [
+          {
+            id: 'saved' as const,
+            label: 'Saved',
+            count: savedCollection.items.length,
+          },
+        ]
+      : []),
     { id: 'followers', label: 'Followers', count: followers.length },
     { id: 'following', label: 'Following', count: following.length },
-  ] as const
+  ]
 
   return (
     <section
@@ -45,7 +57,11 @@ export function ProfileCollection({
       aria-label="Profile collection"
     >
       <div className="profile-collection-controls row">
-        <div className="row" role="group" aria-label="Profile collection view">
+        <div
+          className="profile-collection-tabs row"
+          role="group"
+          aria-label="Profile collection view"
+        >
           {views.map(({ id, label, count }) => (
             <Button
               key={id}
@@ -96,6 +112,22 @@ export function ProfileCollection({
           <EmptyState
             title="No items yet"
             description="This collector's finds will appear here."
+          />
+        ))}
+      {view === 'saved' &&
+        savedCollection &&
+        (savedCollection.items.length ? (
+          <ItemsGrid
+            items={savedCollection.items}
+            users={savedCollection.users}
+            savedIds={savedCollection.items.map((item) => item.id)}
+            visual
+          />
+        ) : (
+          <EmptyState
+            title="Save your first find"
+            description="Open an item in Search and select Save."
+            action={<ButtonLink to="/explore">Go to Search</ButtonLink>}
           />
         ))}
       {(view === 'followers' || view === 'following') && (

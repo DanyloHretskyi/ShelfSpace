@@ -124,7 +124,13 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           }),
           null,
         )
-        assert.ok(canvas.getByRole('link', { name: 'Saved items' }))
+        const navigation = within(canvas.getByRole('navigation', { name: 'Main navigation' }))
+        assert.equal(navigation.queryByRole('link', { name: 'Saved items' }), null)
+        const tabs = within(canvas.getByRole('group', { name: 'Profile collection view' }))
+        assert.equal(
+          tabs.getByRole('button', { name: /^Items ·/ }).nextElementSibling,
+          tabs.getByRole('button', { name: /^Saved ·/ }),
+        )
       },
     )
     await t.test(
@@ -604,21 +610,15 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       'saved items, reactions, comments, search, and following remain functional',
       async () => {
         await link(/UX test item —/)
-        const menuBookmark = canvas
-          .getByRole('link', { name: 'Saved items' })
-          .querySelector('svg path')?.getAttribute('d')
-        assert.ok(menuBookmark)
         const save = canvas.getByRole('button', { name: 'Save', pressed: false })
-        assert.equal(
-          save.querySelector('svg path')?.getAttribute('d'),
-          menuBookmark,
-        )
+        const bookmark = save.querySelector('svg path')?.getAttribute('d')
+        assert.ok(bookmark)
         assert.equal(save.querySelector('svg')?.getAttribute('fill'), 'none')
         await click(save)
         const saved = canvas.getByRole('button', { name: 'Saved', pressed: true })
         assert.equal(
           saved.querySelector('svg path')?.getAttribute('d'),
-          menuBookmark,
+          bookmark,
         )
         assert.equal(saved.querySelector('svg')?.getAttribute('fill'), 'currentColor')
         await submit(/♡ Like/)
@@ -635,22 +635,34 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         assert.ok(comments.getByText('A carefully kept find.'))
         assert.equal(comments.queryByText('Be the first to comment.'), null)
-        await link('Saved items')
+        await link('Profile')
+        await submit('Saved · 3')
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=saved')
         const savedCard = canvas.getByRole('link', { name: /UX test item —/ })
         assert.equal(
           savedCard.querySelector('svg path')?.getAttribute('d'),
-          menuBookmark,
+          bookmark,
         )
         assert.equal(
           savedCard.querySelector('svg')?.getAttribute('fill'),
           'currentColor',
         )
+        await click(savedCard)
+        await submit('Saved')
+        await act(async () => {
+          dom.window.history.pushState({}, '', '/saved')
+          dom.window.dispatchEvent(new dom.window.PopStateEvent('popstate'))
+        })
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=saved')
+        assert.ok(canvas.getByRole('button', { name: 'Saved · 2', pressed: true }))
+        assert.equal(canvas.queryByRole('link', { name: /UX test item —/ }), null)
         await link('Search')
         await fill('Search', 'Coltrane')
         await submit('Search')
         await link(/John Coltrane — Blue Train —/)
         assert.equal(canvas.queryByRole('button', { name: 'Delete item' }), null)
         await link('Marko Lisovyi, Collection owner')
+        assert.equal(canvas.queryByRole('button', { name: /^Saved ·/ }), null)
         await submit('Following · 1')
         const markoFollowing = within(canvas.getByRole('list', { name: 'Following' }))
         assert.ok(markoFollowing.getByRole('link', { name: 'Viktor Shchur' }))
@@ -809,6 +821,9 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submit('Create account')
         assert.equal(dom.window.location.pathname, '/profile')
         assert.ok(canvas.getByRole('heading', { name: 'New Collector' }))
+        await submit('Saved · 0')
+        assert.ok(canvas.getByText('Save your first find'))
+        assert.ok(canvas.getByRole('link', { name: 'Go to Search' }))
         await submit('Followers · 0')
         assert.ok(canvas.getByText('No followers yet'))
         await submit('Following · 0')

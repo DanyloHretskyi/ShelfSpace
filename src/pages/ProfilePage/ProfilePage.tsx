@@ -16,19 +16,29 @@ export function ProfilePage() {
   const navigate = useNavigate()
   const [deleteTarget, setDeleteTarget] = useState<Item>()
   const itemsTabButton = useRef<HTMLButtonElement>(null)
-  const { view, setView } = useProfileView()
+  const { view, setView } = useProfileView(true)
   const state = useLoad(`profile-${profile.id}`, async () => {
-    const [shelves, items, followers, following] = await Promise.all([
+    const [shelves, items, followers, following, savedItems] = await Promise.all([
       api.getShelves(profile.id),
       api.getItems(),
       api.getFollowers(profile.id),
       api.getFollowing(profile.id),
+      api.getSaved(),
     ])
+    const savedOwners = await Promise.all(
+      [...new Set(savedItems.map((item) => item.ownerId))].map((id) =>
+        id === profile.id ? profile : api.getUser(id),
+      ),
+    )
     return {
       shelves,
       items: items.filter((item) => item.ownerId === profile.id),
       followers,
       following,
+      saved: {
+        items: savedItems,
+        users: savedOwners.filter((owner) => owner !== undefined),
+      },
     }
   })
   return (
