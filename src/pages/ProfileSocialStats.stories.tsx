@@ -45,9 +45,23 @@ export const Followers: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: '1 follower' }))
-    const dialog = within(canvas.getByRole('dialog', { name: 'Followers' }))
-    await expect(dialog.getByRole('link', { name: 'Sofia Melnyk' })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Close' })).toHaveFocus()
+    const dialog = canvas.getByRole('dialog', { name: 'Followers' })
+    const modal = within(dialog)
+    await expect(modal.getByRole('link', { name: 'Sofia Melnyk' })).toBeVisible()
+    const close = modal.getByRole('button', { name: 'Close' })
+    await expect(close).toHaveFocus()
+    await expect(close.querySelector('svg')).toBeInTheDocument()
+    await expect(close.textContent).toBe('')
+    const tabs = within(modal.getByRole('group', { name: 'Connection views' }))
+    const following = tabs.getByRole('button', { name: 'Following', pressed: false })
+    await userEvent.click(following)
+    await expect(canvas.getByRole('dialog', { name: 'Following' })).toBe(dialog)
+    await expect(following).toHaveAttribute('aria-pressed', 'true')
+    await expect(following).toHaveFocus()
+    await expect(modal.getByRole('link', { name: 'Marko Lisovyi' })).toBeVisible()
+    await userEvent.click(tabs.getByRole('button', { name: 'Followers', pressed: false }))
+    await expect(canvas.getByRole('dialog', { name: 'Followers' })).toBe(dialog)
+    await expect(modal.queryByRole('link', { name: 'Marko Lisovyi' })).toBeNull()
   },
 }
 

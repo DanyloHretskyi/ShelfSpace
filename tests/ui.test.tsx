@@ -166,7 +166,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         })
         const itemTitle = 'The Hobbit. Illustrated edition'
         assert.equal(
-          category.parentElement?.nextElementSibling,
+          category.closest('.item-detail-header')?.nextElementSibling,
           canvas.getByRole('heading', { name: itemTitle, level: 1 }),
         )
         const tags = canvas.getByRole('list', { name: 'Tags' })
@@ -342,7 +342,19 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
     await t.test(
       'owners can confirm deletion from item details, shelf cards, and profile cards',
       async () => {
+        const itemActions = canvas.getByRole('group', { name: 'Item actions' })
+        const header = itemActions.closest('.item-detail-header')!
+        assert.equal(itemActions.parentElement, header)
+        assert.ok(header.querySelector(':scope > .item-category'))
+        assert.ok(header.querySelector(':scope > .text-caption'))
+        assert.equal(header.nextElementSibling, canvas.getByRole('heading', { name: 'Quick profile item' }))
+        const editItem = canvas.getByRole('link', { name: 'Edit item' })
         const deleteItem = canvas.getByRole('button', { name: 'Delete item' })
+        for (const control of [editItem, deleteItem]) {
+          assert.ok(itemActions.contains(control))
+          assert.ok(control.querySelector('svg'))
+          assert.equal(control.textContent, '')
+        }
         await click(deleteItem)
         const dialog = within(canvas.getByRole('dialog', { name: 'Delete item?' }))
         const cancel = dialog.getByRole('button', { name: 'Cancel' })
@@ -773,6 +785,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await fill('Search', 'Coltrane')
         await submit('Search')
         await link(/John Coltrane — Blue Train —/)
+        assert.equal(canvas.queryByRole('link', { name: 'Edit item' }), null)
         assert.equal(canvas.queryByRole('button', { name: 'Delete item' }), null)
         await link('Marko Lisovyi, Collection owner')
         const publicTabs = canvas.getByRole('group', { name: 'Profile collection view' })
@@ -786,14 +799,23 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         const publicHeading = canvas.getByRole('heading', { name: 'Marko Lisovyi', level: 1 })
         const publicHeader = within(publicHeading.closest('.profile-header')!)
         assert.ok(publicHeader.getByRole('button', { name: '1 follower', expanded: false }))
-        await click(publicHeader.getByRole('button', { name: '1 following', expanded: false }))
+        const followingTrigger = publicHeader.getByRole('button', { name: '1 following', expanded: false })
+        await click(followingTrigger)
+        const connections = canvas.getByRole('dialog', { name: 'Following' })
         const markoFollowing = within(canvas.getByRole('list', { name: 'Following' }))
         assert.ok(markoFollowing.getByRole('link', { name: 'Viktor Shchur' }))
         assert.equal(
           markoFollowing.queryByRole('button', { name: 'Follow Viktor Shchur' }),
           null,
         )
-        await closeConnections('Following')
+        const connectionTabs = within(within(connections).getByRole('group', { name: 'Connection views' }))
+        assert.ok(connectionTabs.getByRole('button', { name: 'Following', pressed: true }))
+        await click(connectionTabs.getByRole('button', { name: 'Followers', pressed: false }))
+        assert.equal(canvas.getByRole('dialog', { name: 'Followers' }), connections)
+        assert.ok(connectionTabs.getByRole('button', { name: 'Followers', pressed: true }))
+        assert.equal(dom.window.location.search, '?tab=following')
+        await closeConnections('Followers')
+        assert.equal(document.activeElement, followingTrigger)
         await submit('1 follower')
         assert.equal(dom.window.location.search, '?tab=followers')
         const markoFollowers = within(canvas.getByRole('list', { name: 'Followers' }))

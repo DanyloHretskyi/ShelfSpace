@@ -92,15 +92,39 @@ export function ItemDetailsPage() {
                 alt={data.item.name}
               />
               <div className="item-detail-content stack">
-                <div className="row">
-                  <span className="item-category">{data.item.category}</span>
-                  <Text variant="caption" muted>
-                    {new Date(data.item.createdAt).toLocaleDateString('en-GB', {
-                      timeZone: 'UTC',
-                    })}
-                  </Text>
-                </div>
-                <Text variant="h1">{data.item.name}</Text>
+                <header className="stack-small">
+                  <div className="item-detail-header row">
+                    <span className="item-category">{data.item.category}</span>
+                    <Text variant="caption" muted>
+                      {new Date(data.item.createdAt).toLocaleDateString('en-GB', {
+                        timeZone: 'UTC',
+                      })}
+                    </Text>
+                    {ownsItem && (
+                      <div className="item-card-actions" role="group" aria-label="Item actions">
+                        <ButtonLink
+                          to={`/items/${itemId}/edit`}
+                          variant="secondary"
+                          aria-label="Edit item"
+                          title="Edit item"
+                        >
+                          <Icon name="edit" />
+                        </ButtonLink>
+                        <Button
+                          variant="secondary"
+                          className="item-delete"
+                          aria-label="Delete item"
+                          title="Delete item"
+                          disabled={busy}
+                          onClick={() => setDeleteItemId(data.item.id)}
+                        >
+                          <Icon name="trash" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  <Text variant="h1">{data.item.name}</Text>
+                </header>
                 {data.item.description?.trim() && (
                   <Text>{data.item.description}</Text>
                 )}
@@ -124,21 +148,6 @@ export function ItemDetailsPage() {
                   </div>
                 )}
                 <div className="row">
-                  {ownsItem && (
-                    <>
-                      <ButtonLink to={`/items/${itemId}/edit`} variant="secondary">
-                        Edit item
-                      </ButtonLink>
-                      <Button
-                        variant="secondary"
-                        className="item-delete"
-                        disabled={busy}
-                        onClick={() => setDeleteItemId(data.item.id)}
-                      >
-                        Delete item
-                      </Button>
-                    </>
-                  )}
                   <Button
                     variant="secondary"
                     disabled={busy}

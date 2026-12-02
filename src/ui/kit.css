@@ -354,7 +354,7 @@ a.card:hover {
   }
 }
 @media (hover: hover) {
-  .item-card-actions {
+  .item-card-with-actions > .item-card-actions {
     opacity: 0;
     pointer-events: none;
   }

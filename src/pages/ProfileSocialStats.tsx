@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { CollectorSummary } from '../services/types'
-import { Button, ButtonLink, CollectorCard, EmptyState, Text } from '../ui'
+import { Button, ButtonLink, CollectorCard, EmptyState, Icon, Text } from '../ui'
 import type { CollectorFollowAction } from '../ui/CollectorCard/CollectorCard'
 import type { ProfileConnectionView } from './useProfileContent'
 
@@ -8,6 +8,8 @@ type FollowForCollector = (
   collector: CollectorSummary,
   onUnfollowed?: () => void,
 ) => CollectorFollowAction | undefined
+
+const connectionTitles = { followers: 'Followers', following: 'Following' }
 
 export function ProfileSocialStats({
   followers,
@@ -55,10 +57,11 @@ export function ProfileSocialStats({
       {view && (
         <ProfileConnectionsDialog
           key={view}
-          title={view === 'followers' ? 'Followers' : 'Following'}
-          collectors={view === 'followers' ? followers : following}
+          initialView={view}
+          followers={followers}
+          following={following}
           viewerId={viewerId}
-          isOwnFollowing={isOwnProfile && view === 'following'}
+          isOwnProfile={isOwnProfile}
           followForCollector={followForCollector}
           onClose={() => {
             onToggle(view)
@@ -72,20 +75,26 @@ export function ProfileSocialStats({
 }
 
 function ProfileConnectionsDialog({
-  title,
-  collectors,
+  initialView,
+  followers,
+  following,
   viewerId,
-  isOwnFollowing,
+  isOwnProfile,
   followForCollector,
   onClose,
 }: {
-  title: 'Followers' | 'Following'
-  collectors: CollectorSummary[]
+  initialView: ProfileConnectionView
+  followers: CollectorSummary[]
+  following: CollectorSummary[]
   viewerId: string
-  isOwnFollowing: boolean
+  isOwnProfile: boolean
   followForCollector: FollowForCollector
   onClose: () => void
 }) {
+  const [view, setView] = useState(initialView)
+  const title = connectionTitles[view]
+  const collectors = view === 'followers' ? followers : following
+  const isOwnFollowing = isOwnProfile && view === 'following'
   const dialog = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const titleId = useId()
@@ -116,12 +125,19 @@ function ProfileConnectionsDialog({
     >
       <header className="profile-connections-header">
         <Text variant="h2" id={titleId}>{title}</Text>
-        <Button ref={closeButton} variant="secondary" onClick={dismiss}>
-          Close
+        <Button ref={closeButton} variant="secondary" aria-label="Close" onClick={dismiss}>
+          <Icon name="close" />
         </Button>
       </header>
+      <div className="profile-collection-tabs" role="group" aria-label="Connection views">
+        {(['followers', 'following'] as const).map((tab) => (
+          <Button key={tab} variant="ghost" aria-pressed={view === tab} onClick={() => setView(tab)}>
+            {connectionTitles[tab]}
+          </Button>
+        ))}
+      </div>
       {collectors.length ? (
-        <ul className="profile-connections" role="list" aria-label={title} tabIndex={0}>
+        <ul key={view} className="profile-connections" role="list" aria-label={title} tabIndex={0}>
           {collectors.map((collector) => (
             <li key={collector.id}>
               <CollectorCard
