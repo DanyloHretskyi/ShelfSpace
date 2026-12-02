@@ -1,3 +1,7 @@
+export function isUploadedImage(value: string): boolean {
+  return value.startsWith('data:') || value.startsWith('blob:')
+}
+
 export function validateImage(value: string, required = true): string {
   const source = value.trim()
   if (!source) return required ? 'Upload an image or enter an image URL.' : ''
@@ -8,7 +12,7 @@ export function validateImage(value: string, required = true): string {
     return ''
   try {
     const url = new URL(source)
-    if (['http:', 'https:'].includes(url.protocol)) return ''
+    if (['http:', 'https:', 'blob:'].includes(url.protocol)) return ''
   } catch {
     /* Report a usable validation message below. */
   }

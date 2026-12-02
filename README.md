@@ -52,4 +52,8 @@ Open <http://localhost:6006>. Press Ctrl+C in either terminal to stop its server
 
 ## Mock data
 
-The prototype uses an in-memory mock API. Login state, shelves, items, categories, positions, profile changes, and social actions reset when the page is refreshed. No backend server, database, environment variables, or real authentication service is required. The HTTP adapter is included for future integration and is not enabled.
+ShelfSpace stores its demo data and changes in this browser's IndexedDB database, `ShelfSpaceDB` (version 1). A single `application` store holds the domain state and a separate record of salted local registration verifiers. Item photos and avatars are stored as binary Blobs, while external and bundled images keep their URLs. The demo has no backend or real authentication service.
+
+The browser stores the current user ID separately under `shelfspace_session_v1` in localStorage. Use **Reset demo data** in the footer to restore the original seed, remove changes and uploads, and sign out. Data belongs to the current browser profile and origin.
+
+Sign in with the demo account and open **Search** with empty filters to try **Show more** in all three groups. The seed dataset contains 25 items, 20 shelves, and 18 collectors. Try the `travel` tag to see a smaller set of matches. In **Profile**, open **14 followers** or **14 following** to try the scrollable lists and follow controls.

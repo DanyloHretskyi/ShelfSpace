@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { expect, userEvent, waitFor, within } from '@storybook/test'
 import { ImagePicker } from './ImagePicker'
@@ -47,6 +47,23 @@ export const UploadedImage: Story = {
       ),
     )
     await expect(canvas.queryByLabelText('Image URL')).not.toBeInTheDocument()
+  },
+}
+export const RestoredUpload: Story = {
+  render: function Render(args) {
+    const [value, setValue] = useState<string | null>(null)
+    useEffect(() => {
+      const bytes = Uint8Array.from(atob(sampleImageBase64), (character) => character.charCodeAt(0))
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }))
+      setValue(url)
+      return () => URL.revokeObjectURL(url)
+    }, [])
+    return <>{value !== null && <ImagePicker {...args} value={value} onChange={setValue} />}</>
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('button', { name: 'Upload image', pressed: true })).toBeVisible()
+    await expect(canvas.getByAltText('Item image preview')).toHaveAttribute('src', expect.stringMatching(/^blob:/))
   },
 }
 export const InvalidUpload: Story = {

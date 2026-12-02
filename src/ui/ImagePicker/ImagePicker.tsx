@@ -3,6 +3,7 @@ import { Button } from '../Button/Button'
 import { Input } from '../Input/Input'
 import { Avatar } from '../Avatar/Avatar'
 import { Text } from '../Text/Text'
+import { isUploadedImage } from './imageValidation'
 
 export interface ImageStatus {
   busy: boolean
@@ -26,14 +27,10 @@ export function ImagePicker({
   onStatusChange?: (status: ImageStatus) => void
 }) {
   const [mode, setMode] = useState<'upload' | 'url'>(
-    value && !value.startsWith('data:') ? 'url' : 'upload',
+    value && !isUploadedImage(value) ? 'url' : 'upload',
   )
-  const [fileValue, setFileValue] = useState(
-    value.startsWith('data:') ? value : '',
-  )
-  const [urlValue, setUrlValue] = useState(
-    value.startsWith('data:') ? '' : value,
-  )
+  const [fileValue, setFileValue] = useState(isUploadedImage(value) ? value : '')
+  const [urlValue, setUrlValue] = useState(isUploadedImage(value) ? '' : value)
   const [localError, setLocalError] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState('')

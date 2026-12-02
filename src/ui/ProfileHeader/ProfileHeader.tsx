@@ -8,11 +8,13 @@ export function ProfileHeader({
   shelfCount,
   itemCount,
   action,
+  stats,
 }: {
   user: User
   shelfCount: number
   itemCount: number
   action?: ReactNode
+  stats?: ReactNode
 }) {
   return (
     <div className="profile-header">
@@ -22,18 +24,20 @@ export function ProfileHeader({
       </div>
       {action && <div className="profile-action">{action}</div>}
       <div className="profile-details stack-small">
-        <dl className="profile-stats">
-          {[
-            [shelfCount, 'shelves'],
-            [itemCount, 'items'],
-            [user.followerCount, 'followers'],
-          ].map(([count, label]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{count}</dd>
-            </div>
-          ))}
-        </dl>
+        {stats ?? (
+          <dl className="profile-stats">
+            {[
+              [shelfCount, 'shelves'],
+              [itemCount, 'items'],
+              [user.followerCount, 'followers'],
+            ].map(([count, label]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{count}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {user.bio.trim() && <Text>{user.bio}</Text>}
         {user.interests.length > 0 && (
           <div className="profile-interests row">

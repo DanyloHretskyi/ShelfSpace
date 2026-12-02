@@ -5,13 +5,16 @@ import { useLoad } from '../../app/useLoad'
 import { useProfileView } from '../../app/useProfileView'
 import { Button, ConfirmationDialog, ProfileHeader } from '../../ui'
 import { ProfileCollection } from '../ProfileCollection'
+import { ProfileSocialStats } from '../ProfileSocialStats'
 import { LoadBoundary, NotFound } from '../shared'
+import { useProfileContent } from '../useProfileContent'
 export function UserProfilePage() {
   const { userId = '' } = useParams()
   const api = useApi()
   const { user: me } = useSession()
   const { search } = useLocation()
   const { view, setView } = useProfileView()
+  const { contentView, connectionView, toggleConnections } = useProfileContent(view, setView)
   const state = useLoad(`user-${userId}-${me?.id}`, async () => {
     const user = await api.getUser(userId)
     if (!user) return null
@@ -42,11 +45,23 @@ export function UserProfilePage() {
         const { user, shelves, items, followers, following, followedIds } = data
         const follow = getFollowAction(user, followedIds.has(user.id))
         return (
-          <div className="stack">
+          <div className="stack profile-page">
             <ProfileHeader
               user={{ ...user, followerCount: followers.length }}
               shelfCount={shelves.length}
               itemCount={items.length}
+              stats={
+                <ProfileSocialStats
+                  followers={followers}
+                  following={following}
+                  view={connectionView}
+                  onToggle={toggleConnections}
+                  viewerId={me!.id}
+                  followForCollector={(collector) =>
+                    getFollowAction(collector, followedIds.has(collector.id))
+                  }
+                />
+              }
               action={
                 follow && (
                   <Button
@@ -67,13 +82,8 @@ export function UserProfilePage() {
               viewerId={me!.id}
               shelves={shelves}
               items={items}
-              followers={followers}
-              following={following}
-              view={view}
+              view={contentView}
               onViewChange={setView}
-              followForCollector={(collector) =>
-                getFollowAction(collector, followedIds.has(collector.id))
-              }
             />
           </div>
         )
