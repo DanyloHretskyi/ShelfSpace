@@ -3,7 +3,6 @@ import type {
   Item,
   Session,
   Shelf,
-  ShelfPosition,
   User,
 } from '../domain/types'
 
@@ -12,7 +11,6 @@ export type CreateItemInput = Omit<
   'id' | 'ownerId' | 'createdAt' | 'order' | 'description'
 > & { description?: string }
 export type CreateShelfInput = Pick<Shelf, 'title' | 'description'>
-export type CreatePositionInput = Pick<ShelfPosition, 'code' | 'label'>
 export type ProfileInput = Pick<
   User,
   'name' | 'avatarUrl' | 'bio' | 'interests'
@@ -44,11 +42,6 @@ export interface ShelfSpaceApi {
   getShelves(ownerId?: string): Promise<Shelf[]>
   getShelf(id: string): Promise<Shelf | undefined>
   createShelf(input: CreateShelfInput): Promise<Shelf>
-  getPositions(shelfId: string): Promise<ShelfPosition[]>
-  createPosition(
-    shelfId: string,
-    input: CreatePositionInput,
-  ): Promise<ShelfPosition>
   getCategories(): Promise<string[]>
   createCategory(name: string): Promise<string>
   getItems(shelfId?: string): Promise<Item[]>

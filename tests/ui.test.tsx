@@ -174,7 +174,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         await click(breadcrumb.getByRole('link', { name: 'Stories on paper' }))
         assert.equal(dom.window.location.pathname, '/shelves/books')
-        assert.equal(canvas.queryByRole('button', { name: /Move .* up/ }), null)
+        assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
         const shelfBreadcrumb = within(
           canvas.getByRole('navigation', { name: 'Breadcrumb' }),
         )
@@ -241,14 +241,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           within(shelf).queryByRole('option', { name: 'Jazz after midnight' }),
           null,
         )
-        assert.ok(
-          (canvas.getByLabelText('Position') as HTMLSelectElement).disabled,
-        )
-        assert.ok(
-          canvas
-            .getByRole('button', { name: '+ Add new position' })
-            .hasAttribute('disabled'),
-        )
+        assert.equal(canvas.queryByLabelText('Position'), null)
         await fill('Name *', 'Canceled profile draft')
         await submit('+ Add custom category')
         assert.ok(canvas.getByRole('group', { name: 'Add custom category' }))
@@ -287,10 +280,6 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           name: 'Created from profile',
         }) as HTMLOptionElement
         await select('Shelf *', shelfOption.value)
-        assert.equal(
-          (canvas.getByLabelText('Position') as HTMLSelectElement).disabled,
-          false,
-        )
         await submit('Save item')
         assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
         const savedMessage = '“Quick profile item” added to your collection.'
@@ -453,7 +442,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
     )
     let newShelfId = ''
     await t.test(
-      'inline shelf/category/position creation selects each new entry and saves via URL only',
+      'inline shelf and category creation selects each new entry and saves via URL only',
       async () => {
         await link('+ Add item')
         await submit('Image URL')
@@ -480,15 +469,6 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           (canvas.getByLabelText('Category *') as HTMLSelectElement).value,
           'Fountain pens',
         )
-        await submit('+ Add new position')
-        await fill('Short code *', 'B2')
-        await fill('Label (optional)', 'Top left')
-        await submit('Create')
-        assert.equal(
-          (canvas.getByLabelText('Position') as HTMLSelectElement)
-            .selectedOptions[0].textContent,
-          'B2 — Top left',
-        )
         await submit('Save item')
         assert.equal(dom.window.location.pathname, `/shelves/${newShelfId}`)
         const toast = canvas.getByRole('status')
@@ -502,11 +482,11 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       },
     )
     await t.test(
-      'editing changes position and a local upload can save without a URL',
+      'editing saves details, uploads work without a URL, and arrows reorder the shelf',
       async () => {
         await link(/UX test item — Fountain pens/)
         await link('Edit item')
-        await select('Position', '')
+        await fill('Description (optional)', 'Updated shelf notes.')
         await submit('Save changes')
         const toast = canvas.getByRole('status')
         assert.ok(toast.classList.contains('toast-success'))
@@ -530,12 +510,12 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.equal(canvas.queryByLabelText('Image URL'), null)
         await submit('Save item')
         assert.ok(canvas.getByRole('link', { name: /Uploaded item —/ }))
-        assert.equal(canvas.queryByRole('button', { name: /Move .* up/ }), null)
+        assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
         await submit('Edit shelf')
-        await submit('Move Uploaded item up')
+        await submit('Move Uploaded item left')
         const movedToast = canvas.getByRole('status')
         assert.ok(movedToast.classList.contains('toast-success'))
-        assert.ok(within(movedToast).getByText('Item moved up.'))
+        assert.ok(within(movedToast).getByText('Item moved left.'))
         const cards = Array.from(
           document.querySelectorAll('.visual-grid .visual-card'),
         )
@@ -543,13 +523,24 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.equal(
           (
             canvas.getByRole('button', {
-              name: 'Move Uploaded item up',
+              name: 'Move Uploaded item left',
             }) as HTMLButtonElement
           ).disabled,
           true,
         )
+        await submit('Move Uploaded item right')
+        assert.ok(canvas.getByText('Item moved right.'))
+        assert.equal(
+          (
+            canvas.getByRole('button', {
+              name: 'Move Uploaded item right',
+            }) as HTMLButtonElement
+          ).disabled,
+          true,
+        )
+        await submit('Move Uploaded item left')
         await submit('Done editing')
-        assert.equal(canvas.queryByRole('button', { name: /Move .* up/ }), null)
+        assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
         assert.match(
           document
             .querySelector('.visual-grid .visual-card')!
@@ -563,7 +554,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           canvas.getByRole('navigation', { name: 'Breadcrumb' }),
         )
         await click(breadcrumb.getByRole('link', { name: 'UX test shelf' }))
-        assert.equal(canvas.queryByRole('button', { name: /Move .* up/ }), null)
+        assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
         assert.match(
           document
             .querySelector('.visual-grid .visual-card')!

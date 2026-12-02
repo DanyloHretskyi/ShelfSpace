@@ -16,10 +16,15 @@ export default meta
 type Story = StoryObj<typeof meta>
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement)
     await userEvent.click(
-      within(canvasElement).getByRole('button', { name: 'Move The Hobbit up' }),
+      canvas.getByRole('button', { name: 'Move The Hobbit left' }),
     )
-    await expect(args.onMove).toHaveBeenCalledWith('up')
+    await expect(args.onMove).toHaveBeenCalledWith('left')
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Move The Hobbit right' }),
+    )
+    await expect(args.onMove).toHaveBeenCalledWith('right')
   },
 }
 export const FirstItem: Story = { args: { first: true } }

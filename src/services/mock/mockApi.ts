@@ -5,7 +5,6 @@ import type {
   SearchQuery,
   ShelfSpaceApi,
   CreateShelfInput,
-  CreatePositionInput,
 } from '../types'
 import {
   demoCredentials,
@@ -14,7 +13,6 @@ import {
   seedItems,
   seedShelves,
   seedUsers,
-  seedPositions,
 } from './data'
 import { CATEGORIES } from '../catalog'
 import {
@@ -30,7 +28,6 @@ export class InMemoryMockApi implements ShelfSpaceApi {
   private shelves = copy(seedShelves)
   private items = copy(seedItems)
   private comments = copy(seedComments)
-  private positions = copy(seedPositions)
   private categories = [...CATEGORIES]
   private session: Session = { userId: null }
   private credentials = new Map([
@@ -148,27 +145,6 @@ export class InMemoryMockApi implements ShelfSpaceApi {
     this.shelves.push(shelf)
     return copy(shelf)
   }
-  async getPositions(shelfId: string) {
-    if (!this.shelves.some((s) => s.id === shelfId))
-      throw new Error('Shelf not found.')
-    return copy(this.positions.filter((p) => p.shelfId === shelfId))
-  }
-  async createPosition(shelfId: string, input: CreatePositionInput) {
-    this.ownShelf(shelfId)
-    const code = input.code.trim()
-    if (!code || code.length > 12)
-      throw new Error('Enter a position code of 1–12 characters.')
-    if (
-      this.positions.some(
-        (p) =>
-          p.shelfId === shelfId && p.code.toLowerCase() === code.toLowerCase(),
-      )
-    )
-      throw new Error('This shelf already has that position code.')
-    const position = { id: id(), shelfId, code, label: input.label?.trim() }
-    this.positions.push(position)
-    return copy(position)
-  }
   async getCategories() {
     return copy(this.categories)
   }
@@ -219,13 +195,6 @@ export class InMemoryMockApi implements ShelfSpaceApi {
       throw new Error('Complete the required item fields.')
     if (!this.categories.includes(input.category))
       throw new Error('Select an existing category or add a custom category.')
-    if (
-      input.positionId &&
-      !this.positions.some(
-        (p) => p.id === input.positionId && p.shelfId === input.shelfId,
-      )
-    )
-      throw new Error('Select a position belonging to the selected shelf.')
   }
   async updateItem(itemId: string, input: CreateItemInput): Promise<Item> {
     const item = this.item(itemId)

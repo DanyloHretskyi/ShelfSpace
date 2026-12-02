@@ -31,14 +31,13 @@ export function ShelfPage() {
       shelf,
       items: shelf ? await api.getItems(shelfId) : [],
       owner: shelf ? await api.getUser(shelf.ownerId) : undefined,
-      positions: shelf ? await api.getPositions(shelfId) : [],
     }
   })
-  async function move(itemId: string, direction: 'up' | 'down') {
+  async function move(itemId: string, direction: 'left' | 'right') {
     if (!editing || busy) return
     setBusy(true)
     try {
-      await api.moveItem(itemId, direction)
+      await api.moveItem(itemId, direction === 'left' ? 'up' : 'down')
       showToast(`Item moved ${direction}.`, 'success')
       state.reload()
     } catch (e) {
@@ -52,7 +51,7 @@ export function ShelfPage() {
   }
   return (
     <LoadBoundary state={state}>
-      {({ shelf, items, owner, positions }) =>
+      {({ shelf, items, owner }) =>
         !shelf ? (
           <NotFound title="Shelf not found" />
         ) : (
@@ -95,8 +94,8 @@ export function ShelfPage() {
             />
             {editing && (
               <Text variant="caption" muted>
-                Use the arrows to change display order. Changes are saved as you
-                move items.
+                Use the left and right arrows to reorder items. Changes are
+                saved as you move them.
               </Text>
             )}
             {items.length ? (
@@ -122,20 +121,13 @@ export function ShelfPage() {
                         }
                       />
                       {ownsItem && editing && (
-                        <>
-                          <Text variant="caption" muted>
-                            {positions.find(
-                              (position) => position.id === item.positionId,
-                            )?.code ?? 'No position'}
-                          </Text>
-                          <ItemOrderControls
-                            name={item.name}
-                            first={index === 0}
-                            last={index === items.length - 1}
-                            busy={busy}
-                            onMove={(direction) => void move(item.id, direction)}
-                          />
-                        </>
+                        <ItemOrderControls
+                          name={item.name}
+                          first={index === 0}
+                          last={index === items.length - 1}
+                          busy={busy}
+                          onMove={(direction) => void move(item.id, direction)}
+                        />
                       )}
                     </div>
                   )

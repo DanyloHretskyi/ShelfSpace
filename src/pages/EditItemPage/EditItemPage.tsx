@@ -27,7 +27,7 @@ export function EditItemPage() {
           <>
             <PageHeading
               title="Edit item"
-              description="Update the details, shelf, or named position."
+              description="Update the item details or move it to another shelf."
             />
             <ItemForm
               key={itemId}

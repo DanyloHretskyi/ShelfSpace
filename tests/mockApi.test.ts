@@ -262,7 +262,7 @@ test('future HTTP adapter encodes routes, sends JSON, handles no-content and fai
   }
 })
 
-test('custom shelves and positions are owned, validated, reusable, and scoped to their shelf', async () => {
+test('custom shelves are owned, validated, and can store items', async () => {
   const api = await signedIn()
   const shelf = await api.createShelf({
     title: '  Favorites  ',
@@ -270,29 +270,14 @@ test('custom shelves and positions are owned, validated, reusable, and scoped to
   })
   assert.equal(shelf.title, 'Favorites')
   assert.equal(shelf.ownerId, 'olena')
-  assert.deepEqual(await api.getPositions(shelf.id), [])
+  assert.deepEqual(await api.getItems(shelf.id), [])
   await assert.rejects(
     api.createShelf({ title: 'favorites', description: '' }),
     /already/,
   )
   await assert.rejects(api.createShelf({ title: ' ', description: '' }))
-  await assert.rejects(api.createPosition('jazz', { code: 'B1' }), /own/)
-  const position = await api.createPosition(shelf.id, {
-    code: 'B1',
-    label: 'Top left',
-  })
-  await assert.rejects(api.createPosition(shelf.id, { code: 'b1' }), /already/)
-  const item = await api.createItem({
-    ...payload,
-    shelfId: shelf.id,
-    positionId: position.id,
-  })
-  assert.equal(item.positionId, position.id)
-  await assert.rejects(
-    api.createItem({ ...payload, positionId: position.id }),
-    /selected shelf/,
-  )
-  assert.equal((await api.getPositions(shelf.id)).length, 1)
+  const item = await api.createItem({ ...payload, shelfId: shelf.id })
+  assert.deepEqual(await api.getItems(shelf.id), [item])
   assert.equal(
     (await api.getShelves('olena')).some((s) => s.id === shelf.id),
     true,
@@ -337,11 +322,9 @@ test('item order can move both ways, respects boundaries, and stays valid when m
   assert.equal((await api.getItems('books'))[1].id, item.id)
   await assert.rejects(api.moveItem('coltrane', 'up'), /own/)
   await assert.rejects(api.updateItem('coltrane', payload), /own/)
-  const position = (await api.getPositions('vinyl'))[0]
   await api.updateItem(item.id, {
     ...payload,
     shelfId: 'vinyl',
-    positionId: position.id,
   })
   assert.equal((await api.getItem(item.id))?.shelfId, 'vinyl')
   assert.deepEqual(

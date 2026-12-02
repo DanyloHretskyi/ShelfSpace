@@ -3,7 +3,6 @@ import type {
   Item,
   Session,
   Shelf,
-  ShelfPosition,
   User,
 } from '../../domain/types'
 import type {
@@ -15,7 +14,6 @@ import type {
   ShelfSpaceApi,
   SocialState,
   CreateShelfInput,
-  CreatePositionInput,
 } from '../types'
 
 // Future REST adapter; deliberately not selected by createApi().
@@ -73,18 +71,6 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
   }
   createShelf(input: CreateShelfInput) {
     return this.request<Shelf>('/shelves', 'POST', input)
-  }
-  getPositions(shelfId: string) {
-    return this.request<ShelfPosition[]>(
-      `/shelves/${encodeURIComponent(shelfId)}/positions`,
-    )
-  }
-  createPosition(shelfId: string, input: CreatePositionInput) {
-    return this.request<ShelfPosition>(
-      `/shelves/${encodeURIComponent(shelfId)}/positions`,
-      'POST',
-      input,
-    )
   }
   getCategories() {
     return this.request<string[]>('/categories')

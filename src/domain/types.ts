@@ -23,15 +23,8 @@ export interface Item {
   category: string
   tags: string[]
   imageUrl: string
-  positionId?: string
   order: number
   createdAt: string
-}
-export interface ShelfPosition {
-  id: string
-  shelfId: string
-  code: string
-  label?: string
 }
 export interface Comment {
   id: string

@@ -5,7 +5,6 @@ import type { Item, Shelf } from '../domain/types'
 import type { CreateItemInput } from '../services/types'
 import { useApi, useToast } from '../app/providers/contexts'
 import { useCancelOnEscape } from '../app/useCancelOnEscape'
-import { useLoad } from '../app/useLoad'
 import {
   Button,
   ImagePicker,
@@ -46,7 +45,6 @@ export function ItemForm({
     category: item?.category ?? '',
     tags: item?.tags.join(', ') ?? '',
     shelfId: initialShelfId ?? '',
-    positionId: item?.positionId ?? '',
   })
   const [shelves, setShelves] = useState(initialShelves)
   const [categories, setCategories] = useState(initialCategories)
@@ -57,10 +55,6 @@ export function ItemForm({
     busy: false,
     error: '',
   })
-  const positions = useLoad(`positions-${form.shelfId}`, () =>
-    form.shelfId ? api.getPositions(form.shelfId) : Promise.resolve([]),
-  )
-  const positionsUnavailable = !form.shelfId || positions.loading
   useCancelOnEscape(cancel, busy)
 
   const change = (key: keyof typeof form, value: string) =>
@@ -78,7 +72,7 @@ export function ItemForm({
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || imageStatus.busy || positions.loading) return
+    if (busy || imageStatus.busy) return
     const next: Record<string, string> = {}
     for (const key of ['name', 'shelfId', 'category'] as const)
       if (!form[key].trim()) next[key] = 'This field is required.'
@@ -100,7 +94,6 @@ export function ItemForm({
       const input: CreateItemInput = {
         ...form,
         imageUrl: form.imageUrl.trim(),
-        positionId: form.positionId || undefined,
         tags: [
           ...new Set(
             form.tags
@@ -162,13 +155,7 @@ export function ItemForm({
               label="Shelf *"
               value={form.shelfId}
               disabled={busy}
-              onChange={(e) =>
-                setForm((previous) => ({
-                  ...previous,
-                  shelfId: e.target.value,
-                  positionId: '',
-                }))
-              }
+              onChange={(e) => change('shelfId', e.target.value)}
               error={errors.shelfId}
             >
               {!initialShelfId && (
@@ -186,11 +173,7 @@ export function ItemForm({
               disabled={busy}
               onCreated={(shelf) => {
                 setShelves((previous) => [...previous, shelf])
-                setForm((previous) => ({
-                  ...previous,
-                  shelfId: shelf.id,
-                  positionId: '',
-                }))
+                change('shelfId', shelf.id)
               }}
             />
           </div>
@@ -231,68 +214,13 @@ export function ItemForm({
             onChange={(e) => change('tags', e.target.value)}
             hint="Separate tags with commas."
           />
-          <div className="stack-small">
-            <Select
-              label="Position"
-              value={form.positionId}
-              disabled={busy || positionsUnavailable || Boolean(positions.error)}
-              onChange={(e) => change('positionId', e.target.value)}
-              hint="Optional. Positions label a location; move controls set display order."
-            >
-              <option value="">
-                {positions.loading ? 'Loading positions…' : 'No position'}
-              </option>
-              {!positions.loading &&
-                positions.data?.map((position) => (
-                  <option key={position.id} value={position.id}>
-                    {position.code}
-                    {position.label ? ` — ${position.label}` : ''}
-                  </option>
-                ))}
-            </Select>
-            {positions.error && (
-              <StatusMessage tone="error">
-                {positions.error}
-                <Button variant="ghost" onClick={positions.reload}>
-                  Retry
-                </Button>
-              </StatusMessage>
-            )}
-            <InlineCreate
-              label="+ Add new position"
-              disabled={busy || positionsUnavailable}
-              fields={[
-                {
-                  key: 'code',
-                  label: 'Short code',
-                  placeholder: 'A1',
-                  required: true,
-                  maxLength: 12,
-                },
-                {
-                  key: 'label',
-                  label: 'Label (optional)',
-                  placeholder: 'Top left',
-                  maxLength: 80,
-                },
-              ]}
-              onCreate={async (values) => {
-                const position = await api.createPosition(form.shelfId, {
-                  code: values.code,
-                  label: values.label,
-                })
-                change('positionId', position.id)
-                positions.reload()
-              }}
-            />
-          </div>
         </div>
       </div>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
       <div className="form-actions">
         <Button
           type="submit"
-          disabled={busy || imageStatus.busy || positions.loading}
+          disabled={busy || imageStatus.busy}
         >
           {busy ? 'Saving…' : item ? 'Save changes' : 'Save item'}
         </Button>

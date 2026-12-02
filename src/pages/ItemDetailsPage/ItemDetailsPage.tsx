@@ -37,7 +37,6 @@ export function ItemDetailsPage() {
     return {
       item,
       shelf: await api.getShelf(item.shelfId),
-      positions: await api.getPositions(item.shelfId),
       owner: await api.getUser(item.ownerId),
       social: await api.getSocialState(itemId),
       comments,
@@ -113,19 +112,6 @@ export function ItemDetailsPage() {
                       </li>
                     ))}
                   </ul>
-                )}
-                {data.item.positionId && (
-                  <Text variant="caption" muted>
-                    Position:{' '}
-                    {data.positions.find(
-                      (position) => position.id === data.item.positionId,
-                    )?.code ?? 'Unassigned'}
-                    {data.positions.find(
-                      (position) => position.id === data.item.positionId,
-                    )?.label
-                      ? ` — ${data.positions.find((position) => position.id === data.item.positionId)!.label}`
-                      : ''}
-                  </Text>
                 )}
                 {data.owner && (
                   <div className="item-owner panel">

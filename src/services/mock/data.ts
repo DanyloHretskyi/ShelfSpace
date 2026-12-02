@@ -1,10 +1,4 @@
-import type {
-  Comment,
-  Item,
-  Shelf,
-  ShelfPosition,
-  User,
-} from '../../domain/types'
+import type { Comment, Item, Shelf, User } from '../../domain/types'
 
 export const demoCredentials = {
   email: 'demo@shelfspace.app',
@@ -91,7 +85,6 @@ export const seedItems: Item[] = [
     category: 'Books & Comics',
     tags: ['fantasy', 'illustrations'],
     imageUrl: '/images/books.svg',
-    positionId: 'books-a1',
     order: 0,
     createdAt: '2026-10-28T12:00:00Z',
   },
@@ -160,10 +153,6 @@ export const seedItems: Item[] = [
     createdAt: '2026-10-22T12:00:00Z',
   },
 ]
-export const seedPositions: ShelfPosition[] = seedShelves.flatMap((shelf) => [
-  { id: `${shelf.id}-a1`, shelfId: shelf.id, code: 'A1', label: 'Top left' },
-  { id: `${shelf.id}-a2`, shelfId: shelf.id, code: 'A2', label: 'Top right' },
-])
 export const seedComments: Comment[] = [
   {
     id: 'comment-1',
