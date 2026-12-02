@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Item, Shelf, User } from '../domain/types'
-import type { ItemCardActions } from '../ui/ItemCard/ItemCard'
+import type { ItemCardActions, ItemCardProps } from '../ui/ItemCard/ItemCard'
 import {
   Button,
   ButtonLink,
@@ -67,12 +67,14 @@ export function ItemsGrid({
   savedIds = [],
   visual = false,
   actionsForItem,
+  detailsForItem,
 }: {
   items: Item[]
   users: User[]
   savedIds?: string[]
   visual?: boolean
   actionsForItem?: (item: Item) => ItemCardActions | undefined
+  detailsForItem?: (item: Item) => Pick<ItemCardProps, 'saved' | 'counts' | 'bookmark'>
 }) {
   return (
     <div className={visual ? 'grid visual-grid' : 'grid'}>
@@ -86,6 +88,7 @@ export function ItemsGrid({
           saved={savedIds.includes(item.id)}
           visual={visual}
           actions={actionsForItem?.(item)}
+          {...detailsForItem?.(item)}
         />
       ))}
     </div>

@@ -1,10 +1,12 @@
 import type { ReactNode, Ref } from 'react'
+import { useApi } from '../app/providers/contexts'
+import { useLoad } from '../app/useLoad'
 import type { ProfileView } from '../app/useProfileView'
 import type { Item, Shelf, User } from '../domain/types'
 import type { CollectorSummary } from '../services/types'
 import { Button, ButtonLink, EmptyState, ProfilePreview } from '../ui'
 import type { ItemCardActions } from '../ui/ItemCard/ItemCard'
-import { ItemsGrid, ShelvesGrid } from './shared'
+import { ItemsGrid, LoadBoundary, ShelvesGrid } from './shared'
 
 export function ProfileCollection({
   profile,
@@ -92,10 +94,9 @@ export function ProfileCollection({
         ))}
       {view === 'items' &&
         (items.length ? (
-          <ItemsGrid
+          <ProfileItems
             items={items}
-            users={[profile]}
-            visual
+            profile={profile}
             actionsForItem={actionsForItem}
           />
         ) : isOwnProfile ? (
@@ -139,6 +140,35 @@ export function ProfileCollection({
         />
       )}
     </section>
+  )
+}
+
+function ProfileItems({
+  items,
+  profile,
+  actionsForItem,
+}: {
+  items: Item[]
+  profile: User
+  actionsForItem?: (item: Item) => ItemCardActions | undefined
+}) {
+  const api = useApi()
+  const itemIds = items.map(({ id }) => id)
+  const state = useLoad(`profile-item-counts-${itemIds.join(',')}`, () =>
+    api.getItemCounts(itemIds),
+  )
+  return (
+    <LoadBoundary state={state}>
+      {(counts) => (
+        <ItemsGrid
+          items={items}
+          users={[profile]}
+          visual
+          actionsForItem={actionsForItem}
+          detailsForItem={(item) => ({ counts: counts[item.id] })}
+        />
+      )}
+    </LoadBoundary>
   )
 }
 

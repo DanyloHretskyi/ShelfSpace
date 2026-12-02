@@ -21,9 +21,16 @@ export const Default: Story = {}
 export const Saved: Story = { args: { saved: true } }
 export const VisualGrid: Story = { args: { visual: true } }
 export const SavedVisualGrid: Story = { args: { visual: true, saved: true } }
+export const SearchResult: Story = {
+  args: {
+    counts: { commentCount: 2, reactionCount: 5 },
+    bookmark: { onToggle: fn() },
+  },
+}
 export const WithActions: Story = {
   args: {
     visual: true,
+    counts: { commentCount: 2, reactionCount: 5 },
     actions: { editTo: `/items/${storyItem.id}/edit`, onDelete: fn() },
   },
 }

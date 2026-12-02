@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useApi, useSession } from '../../app/providers/contexts'
+import { useApi, useSession, useToast } from '../../app/providers/contexts'
 import { useLoad } from '../../app/useLoad'
+import type { Item } from '../../domain/types'
 import {
   Button,
   EmptyState,
@@ -16,12 +17,16 @@ import { ItemsGrid, LoadBoundary, PageHeading, ShelvesGrid } from '../shared'
 export function ExplorePage() {
   const api = useApi()
   const { user } = useSession()
+  const showToast = useToast()
   const [params, setParams] = useSearchParams()
   const [keyword, setKeyword] = useState(params.get('keyword') ?? '')
   const [category, setCategory] = useState(params.get('category') ?? '')
   const [tag, setTag] = useState(params.get('tag') ?? '')
+  const [bookmarks, setBookmarks] = useState<
+    Record<string, { saved?: boolean; busy: boolean }>
+  >({})
   const categories = useLoad('categories', () => api.getCategories())
-  const state = useLoad(`explore-${params}`, async () => {
+  const state = useLoad(`explore-${user?.id}-${params}`, async () => {
     const results = await api.search({
       keyword: params.get('keyword') ?? '',
       category: params.get('category') ?? '',
@@ -40,6 +45,35 @@ export function ExplorePage() {
   function submit(e: FormEvent) {
     e.preventDefault()
     setParams({ keyword, category, tag })
+  }
+  async function toggleBookmark(item: Item) {
+    const bookmark = bookmarks[item.id]
+    if (bookmark?.busy) return
+
+    setBookmarks((previous) => ({
+      ...previous,
+      [item.id]: { ...previous[item.id], busy: true },
+    }))
+    let saved = bookmark?.saved
+    try {
+      saved = await api.toggleSaved(item.id)
+      showToast(
+        saved
+          ? `Item “${item.name}” saved.`
+          : `Item “${item.name}” removed from Saved.`,
+        'success',
+      )
+    } catch (e) {
+      showToast(
+        e instanceof Error ? e.message : 'Could not update Saved items.',
+        'error',
+      )
+    } finally {
+      setBookmarks((previous) => ({
+        ...previous,
+        [item.id]: { saved, busy: false },
+      }))
+    }
   }
   return (
     <>
@@ -75,7 +109,7 @@ export function ExplorePage() {
       </form>
       <section className="section">
         <LoadBoundary state={state}>
-          {({ items, shelves, users, allItems, owners }) =>
+          {({ items, shelves, users, allItems, owners, itemActivity }) =>
             items.length + shelves.length + users.length === 0 ? (
               <EmptyState
                 title="No results found"
@@ -98,7 +132,19 @@ export function ExplorePage() {
               <div className="stack">
                 <ResultGroup title="Items" count={items.length}>
                   {items.length ? (
-                    <ItemsGrid items={items} users={owners} />
+                    <ItemsGrid
+                      items={items}
+                      users={owners}
+                      detailsForItem={(item) => ({
+                        counts: itemActivity[item.id],
+                        saved:
+                          bookmarks[item.id]?.saved ?? itemActivity[item.id]?.saved,
+                        bookmark: {
+                          busy: bookmarks[item.id]?.busy,
+                          onToggle: () => void toggleBookmark(item),
+                        },
+                      })}
+                    />
                   ) : (
                     <Text muted>No items match this search.</Text>
                   )}

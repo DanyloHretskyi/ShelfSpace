@@ -1,8 +1,10 @@
 import type { Comment, Item, Session, User } from '../../domain/types'
 import type {
   CreateItemInput,
+  ItemCounts,
   ProfileInput,
   SearchQuery,
+  SearchResults,
   ShelfSpaceApi,
   CreateShelfInput,
 } from '../types'
@@ -250,7 +252,7 @@ export class InMemoryMockApi implements ShelfSpaceApi {
       items[index].order,
     ]
   }
-  async search(query: SearchQuery) {
+  async search(query: SearchQuery): Promise<SearchResults> {
     const keyword = query.keyword?.trim().toLocaleLowerCase('en') ?? ''
     const match = (values: string[]) =>
       values.join(' ').toLocaleLowerCase('en').includes(keyword)
@@ -266,8 +268,17 @@ export class InMemoryMockApi implements ShelfSpaceApi {
           )),
     )
     const filtered = Boolean(query.category || query.tag)
+    const counts = this.readItemCounts(items.map(({ id }) => id))
+    const savedItems = this.saved.get(this.session.userId ?? '')
+
     return copy({
       items,
+      itemActivity: Object.fromEntries(
+        items.map(({ id }) => [
+          id,
+          { ...counts[id], saved: savedItems?.has(id) ?? false },
+        ] as const),
+      ),
       shelves: this.shelves.filter(
         (s) =>
           match([s.title, s.description]) &&
@@ -295,6 +306,27 @@ export class InMemoryMockApi implements ShelfSpaceApi {
       ),
       reactionCount: this.reactions.get(itemId)?.size ?? 0,
     }
+  }
+  private readItemCounts(itemIds: string[]): Record<string, ItemCounts> {
+    const ids = new Set(itemIds)
+    const commentCounts = new Map<string, number>()
+    for (const { itemId } of this.comments) {
+      if (ids.has(itemId))
+        commentCounts.set(itemId, (commentCounts.get(itemId) ?? 0) + 1)
+    }
+
+    return Object.fromEntries(
+      [...ids].map((id) => [
+        id,
+        {
+          commentCount: commentCounts.get(id) ?? 0,
+          reactionCount: this.reactions.get(id)?.size ?? 0,
+        },
+      ] as const),
+    )
+  }
+  async getItemCounts(itemIds: string[]) {
+    return this.readItemCounts(itemIds)
   }
   async toggleSaved(itemId: string) {
     const userId = this.me()

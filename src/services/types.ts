@@ -24,11 +24,19 @@ export interface SearchResults {
   items: Item[]
   shelves: Shelf[]
   users: User[]
+  itemActivity: Record<string, ItemActivity>
 }
 export interface SocialState {
   saved: boolean
   reacted: boolean
   reactionCount: number
+}
+export interface ItemCounts {
+  commentCount: number
+  reactionCount: number
+}
+export interface ItemActivity extends ItemCounts {
+  saved: boolean
 }
 export type CollectorSummary = Pick<User, 'id' | 'name' | 'avatarUrl'>
 
@@ -53,6 +61,7 @@ export interface ShelfSpaceApi {
   search(query: SearchQuery): Promise<SearchResults>
   getSaved(): Promise<Item[]>
   getSocialState(itemId: string): Promise<SocialState>
+  getItemCounts(itemIds: string[]): Promise<Record<string, ItemCounts>>
   getFollowers(userId: string): Promise<CollectorSummary[]>
   getFollowing(userId: string): Promise<CollectorSummary[]>
   isFollowing(userId: string): Promise<boolean>

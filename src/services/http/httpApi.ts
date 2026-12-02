@@ -8,6 +8,7 @@ import type {
 import type {
   CollectorSummary,
   CreateItemInput,
+  ItemCounts,
   ProfileInput,
   SearchQuery,
   SearchResults,
@@ -118,6 +119,11 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
   }
   getSocialState(id: string) {
     return this.request<SocialState>(`/items/${encodeURIComponent(id)}/social`)
+  }
+  getItemCounts(itemIds: string[]) {
+    return this.request<Record<string, ItemCounts>>('/items/counts', 'POST', {
+      itemIds,
+    })
   }
   getFollowers(id: string) {
     return this.request<CollectorSummary[]>(

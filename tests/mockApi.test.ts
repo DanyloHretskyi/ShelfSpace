@@ -219,6 +219,33 @@ test('search combines keyword, category, and tag; read results cannot mutate see
   user.name = 'Changed externally'
   assert.notEqual((await api.getUser('olena'))!.name, user.name)
 })
+test('search returns current activity counts and the signed-in collector’s bookmark', async () => {
+  const api = await signedIn()
+  const query = { keyword: 'Hobbit' }
+  assert.deepEqual((await api.search(query)).itemActivity, {
+    hobbit: { saved: false, reactionCount: 0, commentCount: 0 },
+  })
+
+  await api.toggleSaved('hobbit')
+  await api.toggleReaction('hobbit')
+  await api.addComment('hobbit', 'A favorite edition.')
+  assert.deepEqual((await api.search(query)).itemActivity.hobbit, {
+    saved: true,
+    reactionCount: 1,
+    commentCount: 1,
+  })
+  assert.deepEqual(await api.getItemCounts(['hobbit', 'forest']), {
+    hobbit: { reactionCount: 1, commentCount: 1 },
+    forest: { reactionCount: 0, commentCount: 0 },
+  })
+
+  await api.register('Another collector', 'activity@example.test', 'password123')
+  assert.deepEqual((await api.search(query)).itemActivity.hobbit, {
+    saved: false,
+    reactionCount: 1,
+    commentCount: 1,
+  })
+})
 test('future HTTP adapter encodes routes, sends JSON, handles no-content and failure responses', async () => {
   const original = globalThis.fetch
   const calls: { url: string; init?: RequestInit }[] = []
@@ -241,6 +268,12 @@ test('future HTTP adapter encodes routes, sends JSON, handles no-content and fai
     assert.equal(calls.at(-1)?.url, '/api/users/a%2Fb/followers')
     await api.getFollowing('a/b')
     assert.equal(calls.at(-1)?.url, '/api/users/a%2Fb/followed-users')
+    await api.getItemCounts(['a/b', 'books'])
+    assert.equal(calls.at(-1)?.url, '/api/items/counts')
+    assert.equal(calls.at(-1)?.init?.method, 'POST')
+    assert.deepEqual(JSON.parse(calls.at(-1)?.init?.body as string), {
+      itemIds: ['a/b', 'books'],
+    })
     globalThis.fetch = async (input, init) => {
       calls.push({ url: String(input), init })
       return new Response(null, { status: 204 })

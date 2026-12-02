@@ -635,7 +635,35 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         assert.ok(comments.getByText('A carefully kept find.'))
         assert.equal(comments.queryByText('Be the first to comment.'), null)
+        await link('Search')
+        await fill('Search', 'UX test item')
+        await submit('Search')
+        const searchCard = canvas.getByRole('link', { name: /UX test item —/ })
+        assert.ok(within(searchCard).getByRole('img', { name: '1 comment' }))
+        assert.ok(within(searchCard).getByRole('img', { name: '1 like' }))
+        const searchUrl = dom.window.location.href
+        const searchBookmark = canvas.getByRole('button', {
+          name: 'Save UX test item',
+          pressed: true,
+        })
+        await act(async () => {
+          searchCard.focus()
+          await user.tab()
+        })
+        assert.equal(document.activeElement, searchBookmark)
+        await act(async () => user.keyboard('{Enter}'))
+        assert.equal(searchBookmark.getAttribute('aria-pressed'), 'false')
+        assert.equal(searchBookmark.querySelector('svg')?.getAttribute('fill'), 'none')
+        await act(async () => user.keyboard('{Enter}'))
+        assert.equal(searchBookmark.getAttribute('aria-pressed'), 'true')
+        assert.equal(dom.window.location.href, searchUrl)
+        assert.equal(canvas.getByRole('link', { name: /UX test item —/ }), searchCard)
         await link('Profile')
+        await submit(/^Items ·/)
+        const profileCard = canvas.getByRole('link', { name: /UX test item —/ })
+        const profileCounts = within(profileCard.querySelector('.visual-card-counts')!)
+        assert.ok(profileCounts.getByRole('img', { name: '1 comment' }))
+        assert.ok(profileCounts.getByRole('img', { name: '1 like' }))
         await submit('Saved · 3')
         assert.equal(dom.window.location.href, 'http://localhost/profile?tab=saved')
         const savedCard = canvas.getByRole('link', { name: /UX test item —/ })
@@ -708,6 +736,8 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submit(/^Items ·/)
         assert.equal(canvas.queryByRole('link', { name: '+ Add new item' }), null)
         assert.equal(canvas.queryByRole('group', { name: /^Actions for / }), null)
+        const collectorCard = canvas.getByRole('link', { name: /John Coltrane — Blue Train —/ })
+        assert.ok(within(collectorCard).getByRole('img', { name: '1 comment' }))
       },
     )
     await t.test(

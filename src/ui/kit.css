@@ -213,6 +213,48 @@ a.card:hover {
   flex-direction: column;
   gap: 8px;
 }
+.item-card-with-counts {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+}
+.item-card-with-counts .card-image {
+  flex-shrink: 0;
+}
+.item-card-with-counts .card-body {
+  flex: 1;
+}
+.item-card-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-start: auto;
+}
+.item-card-footer > .text-caption {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-card-counts {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font: var(--type-caption);
+}
+.item-card-counts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.item-card-counts .icon {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
 .icon {
   width: 22px;
   height: 22px;
@@ -256,15 +298,24 @@ a.card:hover {
 .visual-card .text-caption {
   color: var(--color-text);
 }
-.visual-card-bookmark {
+.visual-card-bookmark,
+.visual-card-counts {
   position: absolute;
   inset-block-start: var(--space-2);
-  inset-inline-end: var(--space-2);
   padding: var(--space-1);
-  color: var(--color-primary);
   background: var(--color-surface-raised);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
+}
+.visual-card-bookmark {
+  inset-inline-end: var(--space-2);
+  color: var(--color-primary);
+}
+.visual-card-counts {
+  inset-inline-start: var(--space-2);
+  max-inline-size: calc(100% - var(--space-4));
+  justify-content: flex-start;
+  margin-inline-start: 0;
 }
 .visual-card-bookmark .icon {
   inline-size: var(--space-4);
@@ -288,6 +339,15 @@ a.card:hover {
 .item-card-actions .button {
   inline-size: 44px;
   padding: var(--space-2);
+}
+.item-card-actions .button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 480px) {
+  .item-card-with-actions:has(.visual-card-counts) .item-card-actions {
+    inset-block-start: calc(var(--space-6) + var(--space-4));
+  }
 }
 @media (hover: hover) {
   .item-card-actions {
