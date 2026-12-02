@@ -45,7 +45,7 @@ export const Followers: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: '1 follower' }))
-    const dialog = canvas.getByRole('dialog', { name: 'Followers' })
+    const dialog = canvas.getByRole('dialog', { name: 'Connections' })
     const modal = within(dialog)
     await expect(modal.getByRole('link', { name: 'Sofia Melnyk' })).toBeVisible()
     const close = modal.getByRole('button', { name: 'Close' })
@@ -55,12 +55,12 @@ export const Followers: Story = {
     const tabs = within(modal.getByRole('group', { name: 'Connection views' }))
     const following = tabs.getByRole('button', { name: 'Following', pressed: false })
     await userEvent.click(following)
-    await expect(canvas.getByRole('dialog', { name: 'Following' })).toBe(dialog)
+    await expect(canvas.getByRole('dialog', { name: 'Connections' })).toBe(dialog)
     await expect(following).toHaveAttribute('aria-pressed', 'true')
     await expect(following).toHaveFocus()
     await expect(modal.getByRole('link', { name: 'Marko Lisovyi' })).toBeVisible()
     await userEvent.click(tabs.getByRole('button', { name: 'Followers', pressed: false }))
-    await expect(canvas.getByRole('dialog', { name: 'Followers' })).toBe(dialog)
+    await expect(canvas.getByRole('dialog', { name: 'Connections' })).toBe(dialog)
     await expect(modal.queryByRole('link', { name: 'Marko Lisovyi' })).toBeNull()
   },
 }
@@ -70,7 +70,7 @@ export const Following: Story = {
     const canvas = within(canvasElement)
     const trigger = canvas.getByRole('button', { name: '2 following' })
     await userEvent.click(trigger)
-    const dialog = within(canvas.getByRole('dialog', { name: 'Following' }))
+    const dialog = within(canvas.getByRole('dialog', { name: 'Connections' }))
     await expect(dialog.getByRole('button', { name: 'Follow Marko Lisovyi', pressed: true })).toBeVisible()
     await userEvent.click(dialog.getByRole('button', { name: 'Close' }))
     await expect(trigger).toHaveFocus()
@@ -100,7 +100,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: '0 following' }))
-    const dialog = within(canvas.getByRole('dialog', { name: 'Following' }))
+    const dialog = within(canvas.getByRole('dialog', { name: 'Connections' }))
     await expect(dialog.getByText('Not following anyone yet')).toBeVisible()
     await expect(dialog.getByRole('link', { name: 'Find collectors' })).toBeVisible()
   },

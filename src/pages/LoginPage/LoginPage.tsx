@@ -155,7 +155,7 @@ export function LoginPage() {
           </Button>
         </form>
         <Text variant="caption" muted>
-          Learning prototype. Changes last until the page is refreshed.
+          Learning prototype. Changes are saved in this browser.
         </Text>
       </section>
     </div>

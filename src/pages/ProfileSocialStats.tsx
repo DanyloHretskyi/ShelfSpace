@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import type { ProfileConnectionView } from '../app/useProfileView'
 import type { CollectorSummary } from '../services/types'
 import { Button, ButtonLink, CollectorCard, EmptyState, Icon, Text } from '../ui'
 import type { CollectorFollowAction } from '../ui/CollectorCard/CollectorCard'
-import type { ProfileConnectionView } from './useProfileContent'
 
 type FollowForCollector = (
   collector: CollectorSummary,
@@ -92,7 +92,7 @@ function ProfileConnectionsDialog({
   onClose: () => void
 }) {
   const [view, setView] = useState(initialView)
-  const title = connectionTitles[view]
+  const listTitle = connectionTitles[view]
   const collectors = view === 'followers' ? followers : following
   const isOwnFollowing = isOwnProfile && view === 'following'
   const dialog = useRef<HTMLDialogElement>(null)
@@ -124,7 +124,7 @@ function ProfileConnectionsDialog({
       }}
     >
       <header className="profile-connections-header">
-        <Text variant="h2" id={titleId}>{title}</Text>
+        <Text variant="h2" id={titleId}>Connections</Text>
         <Button ref={closeButton} variant="secondary" aria-label="Close" onClick={dismiss}>
           <Icon name="close" />
         </Button>
@@ -137,7 +137,7 @@ function ProfileConnectionsDialog({
         ))}
       </div>
       {collectors.length ? (
-        <ul key={view} className="profile-connections" role="list" aria-label={title} tabIndex={0}>
+        <ul key={view} className="profile-connections" role="list" aria-label={listTitle} tabIndex={0}>
           {collectors.map((collector) => (
             <li key={collector.id}>
               <CollectorCard
@@ -157,7 +157,7 @@ function ProfileConnectionsDialog({
       ) : (
         <EmptyState
           variant="compact"
-          title={title === 'Followers' ? 'No followers yet' : 'Not following anyone yet'}
+          title={view === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
           action={isOwnFollowing && <ButtonLink to="/explore" variant="secondary">Find collectors</ButtonLink>}
         />
       )}

@@ -1,16 +1,14 @@
 import type { Item } from '../../domain/types'
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, ButtonLink } from '../Button/Button'
+import { Button } from '../Button/Button'
 import { Icon } from '../Icon/Icon'
+import { ItemActionButtons } from '../ItemActionButtons/ItemActionButtons'
+import type { ItemActionButtonsProps } from '../ItemActionButtons/ItemActionButtons'
 import { Text } from '../Text/Text'
 import { Tag } from '../Tag/Tag'
 
-export interface ItemCardActions {
-  editTo: string
-  onDelete: () => void
-  deleteDisabled?: boolean
-}
+export type ItemCardActions = Omit<ItemActionButtonsProps, 'itemName'>
 export interface ItemCardProps {
   item: Item
   ownerName: string
@@ -107,28 +105,7 @@ export function ItemCard({
         role="group"
         aria-label={`Actions for ${item.name}`}
       >
-        {actions && (
-          <>
-            <ButtonLink
-              variant="secondary"
-              to={actions.editTo}
-              aria-label={`Edit ${item.name}`}
-              title="Edit item"
-            >
-              <Icon name="edit" />
-            </ButtonLink>
-            <Button
-              variant="secondary"
-              className="item-delete"
-              disabled={actions.deleteDisabled}
-              aria-label={`Delete ${item.name}`}
-              title="Delete item"
-              onClick={actions.onDelete}
-            >
-              <Icon name="trash" />
-            </Button>
-          </>
-        )}
+        {actions && <ItemActionButtons {...actions} itemName={item.name} />}
         {bookmark && (
           <Button
             variant="secondary"
