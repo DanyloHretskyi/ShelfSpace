@@ -20,6 +20,14 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
+:root:has(.app-header) {
+  scroll-padding-block-start: calc(var(--app-header-height, 0px) + var(--space-2));
+}
+.app-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+}
 a {
   color: var(--color-primary);
   text-decoration: none;

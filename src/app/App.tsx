@@ -9,7 +9,29 @@ import { Navigation, Spinner, StatusMessage } from '../ui'
 function Shell() {
   const { user, loading, error, logout } = useSession()
   const { pathname } = useLocation()
+  const header = useRef<HTMLElement>(null)
   const main = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const element = header.current
+    if (!element) return
+
+    const root = document.documentElement
+    const updateHeight = () =>
+      root.style.setProperty('--app-header-height', `${element.offsetHeight}px`)
+    updateHeight()
+
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(updateHeight)
+    observer?.observe(element)
+    return () => {
+      observer?.disconnect()
+      root.style.removeProperty('--app-header-height')
+    }
+  }, [])
+
   useEffect(() => {
     window.scrollTo(0, 0)
     main.current?.focus()
@@ -19,10 +41,12 @@ function Shell() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <Navigation
-        authenticated={Boolean(user)}
-        onLogout={() => void logout()}
-      />
+      <header ref={header} className="app-header">
+        <Navigation
+          authenticated={Boolean(user)}
+          onLogout={() => void logout()}
+        />
+      </header>
       <main id="main" tabIndex={-1} className="page" ref={main}>
         {error && <StatusMessage tone="error">{error}</StatusMessage>}
         {loading ? <Spinner /> : <AppRoutes />}
