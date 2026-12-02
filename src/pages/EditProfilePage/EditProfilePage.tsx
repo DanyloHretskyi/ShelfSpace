@@ -2,9 +2,9 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApi, useSession, useToast } from '../../app/providers/contexts'
+import { useCancelOnEscape } from '../../app/useCancelOnEscape'
 import {
   Button,
-  ButtonLink,
   ImagePicker,
   Input,
   StatusMessage,
@@ -28,6 +28,12 @@ export function EditProfilePage() {
     busy: false,
     error: '',
   })
+  useCancelOnEscape(cancel, busy)
+
+  function cancel() {
+    navigate('/profile')
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy || imageStatus.busy) return
@@ -98,9 +104,14 @@ export function EditProfilePage() {
           <Button disabled={busy || imageStatus.busy} type="submit">
             {busy ? 'Saving…' : 'Save changes'}
           </Button>
-          <ButtonLink to="/profile" variant="secondary">
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={cancel}
+            aria-keyshortcuts="Escape"
+          >
             Cancel
-          </ButtonLink>
+          </Button>
         </div>
       </form>
     </div>

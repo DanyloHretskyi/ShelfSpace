@@ -250,7 +250,16 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
             .hasAttribute('disabled'),
         )
         await fill('Name *', 'Canceled profile draft')
-        await submit('Cancel')
+        await submit('+ Add custom category')
+        assert.ok(canvas.getByRole('group', { name: 'Add custom category' }))
+        await act(async () => user.keyboard('{Escape}'))
+        assert.equal(canvas.queryByRole('group', { name: 'Add custom category' }), null)
+        assert.equal(dom.window.location.pathname, '/profile/items/add')
+        assert.equal(
+          (canvas.getByLabelText('Name *') as HTMLInputElement).value,
+          'Canceled profile draft',
+        )
+        await act(async () => user.keyboard('{Escape}'))
         assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
         const cancelToast = canvas.getByRole('status')
         assert.ok(cancelToast.classList.contains('toast-neutral'))
@@ -359,7 +368,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         }
         await click(edit)
         assert.ok(canvas.getByRole('heading', { name: 'Edit item' }))
-        await submit('Cancel')
+        await act(async () => user.keyboard('{Escape}'))
         await submit('Delete Shelf actions item')
         await click(within(canvas.getByRole('dialog')).getByRole('button', { name: 'Delete item' }))
         assert.ok(canvas.getByRole('heading', { name: 'Created from profile' }))
@@ -702,6 +711,11 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       'profile avatar upload and URL editing show preview and persist on save',
       async () => {
         await link('Profile')
+        await link('Edit profile')
+        await fill('Bio', 'Unsaved bio draft')
+        await act(async () => user.keyboard('{Escape}'))
+        assert.equal(dom.window.location.pathname, '/profile')
+        assert.equal(canvas.queryByText('Unsaved bio draft'), null)
         await link('Edit profile')
         await submit('Image URL')
         await fill('Image URL', '/images/forest.svg')

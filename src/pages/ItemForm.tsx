@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import type { Item, Shelf } from '../domain/types'
 import type { CreateItemInput } from '../services/types'
 import { useApi, useToast } from '../app/providers/contexts'
+import { useCancelOnEscape } from '../app/useCancelOnEscape'
 import { useLoad } from '../app/useLoad'
 import {
   Button,
@@ -60,11 +61,20 @@ export function ItemForm({
     form.shelfId ? api.getPositions(form.shelfId) : Promise.resolve([]),
   )
   const positionsUnavailable = !form.shelfId || positions.loading
+  useCancelOnEscape(cancel, busy)
+
   const change = (key: keyof typeof form, value: string) =>
     setForm((previous) => ({ ...previous, [key]: value }))
   function returnWithToast(to: string, message: string, tone: ToastProps['tone']) {
     showToast(message, tone)
     navigate(to)
+  }
+  function cancel() {
+    returnWithToast(
+      openedFromProfile ? profileItemsPath : `/shelves/${initialShelfId}`,
+      item ? 'Changes canceled.' : 'Changes canceled. No item was saved.',
+      'neutral',
+    )
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -289,13 +299,8 @@ export function ItemForm({
         <Button
           variant="secondary"
           disabled={busy}
-          onClick={() =>
-            returnWithToast(
-              openedFromProfile ? profileItemsPath : `/shelves/${initialShelfId}`,
-              item ? 'Changes canceled.' : 'Changes canceled. No item was saved.',
-              'neutral',
-            )
-          }
+          onClick={cancel}
+          aria-keyshortcuts="Escape"
         >
           Cancel
         </Button>
