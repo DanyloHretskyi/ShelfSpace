@@ -34,6 +34,7 @@ export function AppRoutes() {
       <Route element={<Guard />}>
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/profile/edit" element={<EditProfilePage />} />
+        <Route path="/profile/items/add" element={<AddRoute />} />
         <Route path="/shelves" element={<ShelvesPage />} />
         <Route path="/shelves/:shelfId" element={<ShelfPage />} />
         <Route path="/shelves/:shelfId/add" element={<AddRoute />} />

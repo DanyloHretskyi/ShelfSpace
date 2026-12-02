@@ -1,5 +1,11 @@
 # UX refinement verification
 
+## Quick item creation from the profile (UX-04)
+
+**+ Add new item** opens the item form from the **Items** tab of your own profile. Choose one of your shelves or create a shelf in the form. Saving returns to **Items** with a confirmation. Canceling returns to **Items** and discards the item draft.
+
+The DOM walkthrough verifies that the action stays on the owner's **Items** tab, requires a shelf, saves to the selected shelf, and discards canceled drafts.
+
 ## Focused navigation refinement — 2026-11-05
 
 Shelf ordering now appears only after selecting Edit shelf. Done editing hides the controls; changes remain in the existing mock state. Item Back returns to the containing shelf, and shelf Back returns to its owner's profile with the Shelves tab selected. Profile content is contained in a separate panel. All shelves shortcuts and Add item shortcuts outside individual shelves were removed; the retained `/shelves` route remains available when explicitly opened. Profile's Shelves panel provides + Create new shelf. The brand links to Search, and navigation targets are wider. Search uses existing categories and independently collapsible result groups, initially expanded; loaded content stays mounted.

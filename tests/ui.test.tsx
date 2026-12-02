@@ -128,6 +128,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           null,
         )
         assert.equal(canvas.queryByRole('link', { name: '+ Add item' }), null)
+        assert.equal(canvas.queryByRole('link', { name: '+ Add new item' }), null)
         await submit(/^Items ·/)
         assert.equal(
           canvas.queryByRole('button', { name: '+ Create new shelf' }),
@@ -175,6 +176,75 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.ok(canvas.getByRole('link', { name: '+ Add item' }))
         await link('← Back to profile')
         assert.ok(canvas.getByRole('link', { name: /Created from profile/ }))
+      },
+    )
+    await t.test(
+      'quick item creation opens from profile Items and returns there after save or cancel',
+      async () => {
+        await submit(/^Items ·/)
+        const viewControls = canvas.getByRole('group', {
+          name: 'Profile collection view',
+        })
+        const addItem = canvas.getByRole('link', { name: '+ Add new item' })
+        assert.ok(
+          viewControls.closest('.profile-collection-controls')?.contains(addItem),
+        )
+        await click(addItem)
+        assert.equal(dom.window.location.pathname, '/profile/items/add')
+        assert.ok(canvas.getByRole('heading', { name: 'Add item', level: 1 }))
+        const shelf = canvas.getByLabelText('Shelf *') as HTMLSelectElement
+        assert.equal(shelf.value, '')
+        assert.equal(
+          within(shelf).queryByRole('option', { name: 'Jazz after midnight' }),
+          null,
+        )
+        assert.ok(
+          (canvas.getByLabelText('Position') as HTMLSelectElement).disabled,
+        )
+        assert.ok(
+          canvas
+            .getByRole('button', { name: '+ Add new position' })
+            .hasAttribute('disabled'),
+        )
+        await fill('Name *', 'Canceled profile draft')
+        await submit('Cancel')
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
+        assert.equal(
+          canvas.queryByRole('link', { name: /Canceled profile draft/ }),
+          null,
+        )
+
+        await link('+ Add new item')
+        await submit('Image URL')
+        await fill('Image URL', '/images/books.svg')
+        await fill('Name *', 'Quick profile item')
+        await fill('Description *', 'Added from the profile.')
+        await select('Category *', 'Books & Comics')
+        await submit('Save item')
+        assert.equal(dom.window.location.pathname, '/profile/items/add')
+        assert.equal(
+          canvas.getByLabelText('Shelf *').getAttribute('aria-invalid'),
+          'true',
+        )
+
+        const shelfOption = canvas.getByRole('option', {
+          name: 'Created from profile',
+        }) as HTMLOptionElement
+        await select('Shelf *', shelfOption.value)
+        assert.equal(
+          (canvas.getByLabelText('Position') as HTMLSelectElement).disabled,
+          false,
+        )
+        await submit('Save item')
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
+        assert.ok(canvas.getByText('“Quick profile item” added to your collection.'))
+        await link(/Quick profile item —/)
+        assert.equal(
+          canvas
+            .getByRole('link', { name: '← Created from profile' })
+            .getAttribute('href'),
+          `/shelves/${shelfOption.value}`,
+        )
       },
     )
     await t.test(
@@ -385,6 +455,8 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
             .getAttribute('aria-pressed'),
           'true',
         )
+        await submit(/^Items ·/)
+        assert.equal(canvas.queryByRole('link', { name: '+ Add new item' }), null)
       },
     )
     await t.test(

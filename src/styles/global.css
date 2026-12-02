@@ -229,7 +229,8 @@ p {
 .profile-collection-controls > .inline-create {
   display: contents;
 }
-.profile-collection-controls > .inline-create > .button {
+.profile-collection-controls > .inline-create > .button,
+.profile-collection-controls > .button {
   margin-inline-start: auto;
   padding-inline: var(--space-3);
 }

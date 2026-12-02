@@ -65,10 +65,14 @@ export function ProfilePage() {
                   Items · {items.length}
                 </Button>
               </div>
-              {view === 'shelves' && (
+              {view === 'shelves' ? (
                 <ShelfCreate
                   onCreated={(shelf) => navigate(`/shelves/${shelf.id}`)}
                 />
+              ) : (
+                <ButtonLink to="/profile/items/add" variant="ghost">
+                  + Add new item
+                </ButtonLink>
               )}
             </div>
             {view === 'shelves' ? (

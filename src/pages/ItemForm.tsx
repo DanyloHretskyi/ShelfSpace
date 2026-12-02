@@ -19,13 +19,15 @@ import type { ImageStatus } from '../ui/ImagePicker/ImagePicker'
 import { validateImage } from '../ui/ImagePicker/imageValidation'
 import { ShelfCreate } from './ShelfCreate'
 
+const profileItemsPath = '/profile?tab=items'
+
 export function ItemForm({
   initialShelfId,
   shelves: initialShelves,
   categories: initialCategories,
   item,
 }: {
-  initialShelfId: string
+  initialShelfId?: string
   shelves: Shelf[]
   categories: string[]
   item?: Item
@@ -38,7 +40,7 @@ export function ItemForm({
     description: item?.description ?? '',
     category: item?.category ?? '',
     tags: item?.tags.join(', ') ?? '',
-    shelfId: initialShelfId,
+    shelfId: initialShelfId ?? '',
     positionId: item?.positionId ?? '',
   })
   const [shelves, setShelves] = useState(initialShelves)
@@ -52,8 +54,9 @@ export function ItemForm({
   })
   const errorRef = useRef<HTMLDivElement>(null)
   const positions = useLoad(`positions-${form.shelfId}`, () =>
-    api.getPositions(form.shelfId),
+    form.shelfId ? api.getPositions(form.shelfId) : Promise.resolve([]),
   )
+  const positionsUnavailable = !form.shelfId || positions.loading
   const change = (key: keyof typeof form, value: string) =>
     setForm((previous) => ({ ...previous, [key]: value }))
   async function submit(event: FormEvent) {
@@ -88,9 +91,15 @@ export function ItemForm({
       const saved = item
         ? await api.updateItem(item.id, input)
         : await api.createItem(input)
-      navigate(`/shelves/${saved.shelfId}`, {
-        state: { outcome: item ? 'updated' : 'success', itemName: saved.name },
-      })
+      if (initialShelfId) {
+        navigate(`/shelves/${saved.shelfId}`, {
+          state: { outcome: item ? 'updated' : 'success', itemName: saved.name },
+        })
+      } else {
+        navigate(profileItemsPath, {
+          state: { message: `“${saved.name}” added to your collection.` },
+        })
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save this item.')
     } finally {
@@ -186,6 +195,11 @@ export function ItemForm({
               }
               error={errors.shelfId}
             >
+              {!initialShelfId && (
+                <option value="" disabled>
+                  Select a shelf
+                </option>
+              )}
               {shelves.map((shelf) => (
                 <option key={shelf.id} value={shelf.id}>
                   {shelf.title}
@@ -208,7 +222,7 @@ export function ItemForm({
             <Select
               label="Position"
               value={form.positionId}
-              disabled={busy || positions.loading || Boolean(positions.error)}
+              disabled={busy || positionsUnavailable || Boolean(positions.error)}
               onChange={(e) => change('positionId', e.target.value)}
               hint="Optional. Positions label a location; move controls set display order."
             >
@@ -233,7 +247,7 @@ export function ItemForm({
             )}
             <InlineCreate
               label="+ Add new position"
-              disabled={busy || positions.loading}
+              disabled={busy || positionsUnavailable}
               fields={[
                 {
                   key: 'code',
@@ -272,11 +286,15 @@ export function ItemForm({
         <Button
           variant="secondary"
           disabled={busy}
-          onClick={() =>
-            navigate(`/shelves/${initialShelfId}`, {
-              state: { outcome: 'cancel' },
-            })
-          }
+          onClick={() => {
+            if (initialShelfId) {
+              navigate(`/shelves/${initialShelfId}`, {
+                state: { outcome: 'cancel' },
+              })
+            } else {
+              navigate(profileItemsPath)
+            }
+          }}
         >
           Cancel
         </Button>
