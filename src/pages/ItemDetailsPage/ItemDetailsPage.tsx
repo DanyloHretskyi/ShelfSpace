@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { useParams } from 'react-router-dom'
-import { useApi, useSession } from '../../app/providers/contexts'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useApi, useSession, useToast } from '../../app/providers/contexts'
 import { useLoad } from '../../app/useLoad'
 import {
   Breadcrumbs,
@@ -10,19 +10,21 @@ import {
   EmptyState,
   Icon,
   ProfilePreview,
-  StatusMessage,
   Tag,
   Text,
   Textarea,
 } from '../../ui'
+import { DeleteItemDialog } from '../DeleteItemDialog'
 import { LoadBoundary, NotFound } from '../shared'
 export function ItemDetailsPage() {
   const { itemId = '' } = useParams()
   const api = useApi()
   const { user: me } = useSession()
+  const navigate = useNavigate()
+  const showToast = useToast()
   const [comment, setComment] = useState('')
-  const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [deleteItemId, setDeleteItemId] = useState<string>()
   const state = useLoad(`item-${itemId}`, async () => {
     const item = await api.getItem(itemId)
     if (!item) return null
@@ -44,7 +46,6 @@ export function ItemDetailsPage() {
   })
   async function action(type: 'save' | 'react' | 'comment') {
     setBusy(true)
-    setError('')
     try {
       if (type === 'save') await api.toggleSaved(itemId)
       else if (type === 'react') await api.toggleReaction(itemId)
@@ -54,8 +55,9 @@ export function ItemDetailsPage() {
       }
       state.reload()
     } catch (e) {
-      setError(
+      showToast(
         e instanceof Error ? e.message : 'Could not complete this action.',
+        'error',
       )
     } finally {
       setBusy(false)
@@ -69,8 +71,9 @@ export function ItemDetailsPage() {
     <LoadBoundary state={state}>
       {(data) => {
         if (!data) return <NotFound title="Item not found" />
+        const ownsItem = data.item.ownerId === me?.id
         const ownerPath =
-          data.item.ownerId === me?.id ? '/profile' : `/users/${data.item.ownerId}`
+          ownsItem ? '/profile' : `/users/${data.item.ownerId}`
         return (
           <div className="stack">
             <Breadcrumbs
@@ -133,13 +136,20 @@ export function ItemDetailsPage() {
                   </div>
                 )}
                 <div className="row">
-                  {data.item.ownerId === me?.id && (
-                    <ButtonLink
-                      to={`/items/${itemId}/edit`}
-                      variant="secondary"
-                    >
-                      Edit item
-                    </ButtonLink>
+                  {ownsItem && (
+                    <>
+                      <ButtonLink to={`/items/${itemId}/edit`} variant="secondary">
+                        Edit item
+                      </ButtonLink>
+                      <Button
+                        variant="secondary"
+                        className="item-delete"
+                        disabled={busy}
+                        onClick={() => setDeleteItemId(data.item.id)}
+                      >
+                        Delete item
+                      </Button>
+                    </>
                   )}
                   <Button
                     variant="secondary"
@@ -162,7 +172,6 @@ export function ItemDetailsPage() {
                 </div>
               </div>
             </div>
-            {error && <StatusMessage tone="error">{error}</StatusMessage>}
             <section
               className="item-comments narrow stack"
               aria-labelledby="item-comments-heading"
@@ -205,6 +214,17 @@ export function ItemDetailsPage() {
                 </div>
               </form>
             </section>
+            {ownsItem && deleteItemId === data.item.id && (
+              <DeleteItemDialog
+                item={data.item}
+                onCancel={() => setDeleteItemId(undefined)}
+                onDeleted={() =>
+                  navigate(`/shelves/${data.item.shelfId}`, {
+                    replace: true,
+                  })
+                }
+              />
+            )}
           </div>
         )
       }}

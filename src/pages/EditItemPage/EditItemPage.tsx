@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useApi, useSession } from '../../app/providers/contexts'
 import { useLoad } from '../../app/useLoad'
 import { StatusMessage } from '../../ui'
@@ -6,6 +6,7 @@ import { ItemForm } from '../ItemForm'
 import { LoadBoundary, NotFound, PageHeading } from '../shared'
 export function EditItemPage() {
   const { itemId = '' } = useParams()
+  const [params] = useSearchParams()
   const api = useApi()
   const { user } = useSession()
   const state = useLoad(`edit-item-${itemId}`, async () => ({
@@ -34,6 +35,7 @@ export function EditItemPage() {
               initialShelfId={item.shelfId}
               shelves={shelves}
               categories={categories}
+              returnToProfile={params.get('from') === 'profile'}
             />
           </>
         )

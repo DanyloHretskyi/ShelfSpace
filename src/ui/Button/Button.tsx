@@ -1,5 +1,6 @@
-import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
+import type { ButtonHTMLAttributes, Ref } from 'react'
 import { Link } from 'react-router-dom'
+import type { LinkProps } from 'react-router-dom'
 type Variant = 'primary' | 'secondary' | 'ghost'
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
@@ -20,17 +21,11 @@ export function Button({
   )
 }
 export function ButtonLink({
-  to,
-  children,
   variant = 'primary',
-}: {
-  to: string
-  children: ReactNode
-  variant?: Variant
-}) {
+  className = '',
+  ...props
+}: LinkProps & { variant?: Variant }) {
   return (
-    <Link className={`button button-${variant}`} to={to}>
-      {children}
-    </Link>
+    <Link {...props} className={`button button-${variant} ${className}`} />
   )
 }

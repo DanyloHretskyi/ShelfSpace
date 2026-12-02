@@ -304,6 +304,19 @@ p {
 .item-comments {
   gap: var(--space-4);
 }
+.delete-item-dialog {
+  max-inline-size: min(420px, calc(100% - var(--space-8)));
+  padding: var(--space-6);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.delete-item-dialog::backdrop {
+  background: var(--color-image-overlay);
+  opacity: 0.75;
+}
 .comment {
   padding: 16px 0;
   border-bottom: 1px solid var(--color-border);

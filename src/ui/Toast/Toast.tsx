@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 export interface ToastProps {
   message: string
-  tone: 'neutral' | 'success'
+  tone: 'neutral' | 'success' | 'error'
   expiresAt: number
 }
 
@@ -17,9 +17,16 @@ export function Toast({ message, tone, expiresAt }: ToastProps) {
   }, [expiresAt])
 
   return (
-    <div className={`toast toast-${tone}`} role="status" aria-atomic="true">
+    <div
+      className={`toast toast-${tone}`}
+      role="status"
+      aria-live={tone === 'error' ? 'assertive' : 'polite'}
+      aria-atomic="true"
+    >
       {visibleUntil === expiresAt && (
-        <span className="toast-message">{message}</span>
+        <span key={expiresAt} className="toast-message">
+          {message}
+        </span>
       )}
     </div>
   )

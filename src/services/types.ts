@@ -53,6 +53,7 @@ export interface ShelfSpaceApi {
   getItem(id: string): Promise<Item | undefined>
   createItem(input: CreateItemInput): Promise<Item>
   updateItem(id: string, input: CreateItemInput): Promise<Item>
+  deleteItem(id: string): Promise<void>
   moveItem(id: string, direction: 'up' | 'down'): Promise<void>
   search(query: SearchQuery): Promise<SearchResults>
   getSaved(): Promise<Item[]>

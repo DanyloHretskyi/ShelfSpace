@@ -35,6 +35,10 @@ type Story = StoryObj<typeof meta>
 
 export const Neutral: Story = {}
 
+export const Error: Story = {
+  args: { message: 'Could not reorder this item.', tone: 'error' },
+}
+
 export const Success: Story = {
   args: { message: 'Item added to the shelf.', tone: 'success' },
   play: async ({ canvasElement }) => {

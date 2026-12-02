@@ -40,6 +40,14 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
   globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(
     dom.window,
   )
+  Object.defineProperties(dom.window.HTMLDialogElement.prototype, {
+    showModal: {
+      value(this: HTMLDialogElement) { this.setAttribute('open', '') },
+    },
+    close: {
+      value(this: HTMLDialogElement) { this.removeAttribute('open') },
+    },
+  })
   dom.window.scrollTo = () => {}
   const { createRoot } = await import('react-dom/client')
   const { within, userEvent } = await import('@storybook/test')
@@ -285,6 +293,21 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           await new Promise((resolve) => setTimeout(resolve, 3000))
         })
         assert.equal(canvas.queryByText(savedMessage), null)
+
+        const actions = within(
+          canvas.getByRole('group', { name: 'Actions for Quick profile item' }),
+        )
+        await click(actions.getByRole('link', { name: 'Edit Quick profile item' }))
+        await fill('Description *', 'Edited from the profile.')
+        await submit('Save changes')
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
+        assert.ok(
+          within(canvas.getByRole('status')).getByText('Item “Quick profile item” updated.'),
+        )
+
+        await submit('Delete Quick profile item')
+        await click(within(canvas.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+        assert.equal(canvas.queryByRole('dialog'), null)
         await link(/Quick profile item —/)
         assert.equal(canvas.queryByRole('list', { name: 'Tags' }), null)
         const breadcrumb = within(
@@ -296,6 +319,64 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
             .getAttribute('href'),
           `/shelves/${shelfOption.value}`,
         )
+      },
+    )
+    await t.test(
+      'owners can confirm deletion from item details, shelf cards, and profile cards',
+      async () => {
+        const deleteItem = canvas.getByRole('button', { name: 'Delete item' })
+        await click(deleteItem)
+        const dialog = within(canvas.getByRole('dialog', { name: 'Delete item?' }))
+        const cancel = dialog.getByRole('button', { name: 'Cancel' })
+        assert.equal(document.activeElement, cancel)
+        await click(cancel)
+        assert.equal(canvas.queryByRole('dialog'), null)
+        assert.equal(document.activeElement, deleteItem)
+        assert.ok(canvas.getByRole('heading', { name: 'Quick profile item' }))
+
+        await click(deleteItem)
+        await click(within(canvas.getByRole('dialog')).getByRole('button', { name: 'Delete item' }))
+        assert.ok(canvas.getByRole('heading', { name: 'Created from profile' }))
+        assert.equal(canvas.queryByRole('link', { name: /Quick profile item —/ }), null)
+        assert.ok(canvas.getByText('Item “Quick profile item” deleted.'))
+
+        await link('+ Add item')
+        await submit('Image URL')
+        await fill('Image URL', '/images/books.svg')
+        await fill('Name *', 'Shelf actions item')
+        await fill('Description *', 'An item for checking shelf actions.')
+        await select('Category *', 'Books & Comics')
+        await submit('Save item')
+        const actions = within(
+          canvas.getByRole('group', { name: 'Actions for Shelf actions item' }),
+        )
+        assert.equal(canvas.queryByRole('group', { name: 'Organize Shelf actions item' }), null)
+        const edit = actions.getByRole('link', { name: 'Edit Shelf actions item' })
+        const remove = actions.getByRole('button', { name: 'Delete Shelf actions item' })
+        for (const control of [edit, remove]) {
+          assert.ok(control.querySelector('svg'))
+          assert.equal(control.textContent, '')
+        }
+        await click(edit)
+        assert.ok(canvas.getByRole('heading', { name: 'Edit item' }))
+        await submit('Cancel')
+        await submit('Delete Shelf actions item')
+        await click(within(canvas.getByRole('dialog')).getByRole('button', { name: 'Delete item' }))
+        assert.ok(canvas.getByRole('heading', { name: 'Created from profile' }))
+        assert.equal(canvas.queryByRole('link', { name: /Shelf actions item —/ }), null)
+        assert.ok(canvas.getByText('Item “Shelf actions item” deleted.'))
+        assert.equal(document.activeElement, canvas.getByRole('button', { name: 'Edit shelf' }))
+
+        await link('Profile')
+        await submit(/^Items ·/)
+        await submit('Delete The Forest Song')
+        await click(within(canvas.getByRole('dialog')).getByRole('button', { name: 'Delete item' }))
+        assert.equal(dom.window.location.href, 'http://localhost/profile?tab=items')
+        assert.equal(canvas.queryByRole('link', { name: /The Forest Song —/ }), null)
+        const toast = canvas.getByRole('status')
+        assert.ok(toast.classList.contains('toast-success'))
+        assert.ok(within(toast).getByText('Item “The Forest Song” deleted.'))
+        assert.equal(document.activeElement, canvas.getByRole('button', { name: /^Items ·/ }))
       },
     )
     await t.test(
@@ -428,6 +509,9 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.equal(canvas.queryByRole('button', { name: /Move .* up/ }), null)
         await submit('Edit shelf')
         await submit('Move Uploaded item up')
+        const movedToast = canvas.getByRole('status')
+        assert.ok(movedToast.classList.contains('toast-success'))
+        assert.ok(within(movedToast).getByText('Item moved up.'))
         const cards = Array.from(
           document.querySelectorAll('.visual-grid .visual-card'),
         )
@@ -548,6 +632,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await fill('Search', 'Coltrane')
         await submit('Search')
         await link(/John Coltrane — Blue Train —/)
+        assert.equal(canvas.queryByRole('button', { name: 'Delete item' }), null)
         await link('Marko Lisovyi, Collection owner')
         await submit('Follow')
         assert.ok(canvas.getByRole('button', { name: 'Following' }))
@@ -555,6 +640,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.ok(canvas.getByRole('button', { name: 'Follow' }))
         await link('Jazz after midnight Items: 1')
         assert.equal(canvas.queryByRole('button', { name: 'Edit shelf' }), null)
+        assert.equal(canvas.queryByRole('button', { name: /Delete John Coltrane/ }), null)
         assert.equal(canvas.queryByRole('link', { name: '+ Add item' }), null)
         const shelfBreadcrumb = within(
           canvas.getByRole('navigation', { name: 'Breadcrumb' }),
@@ -573,6 +659,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         await submit(/^Items ·/)
         assert.equal(canvas.queryByRole('link', { name: '+ Add new item' }), null)
+        assert.equal(canvas.queryByRole('group', { name: /^Actions for / }), null)
       },
     )
     await t.test(
@@ -591,7 +678,9 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           '/images/forest.svg',
         )
         await submit('Save changes')
-        assert.match(document.body.textContent!, /Profile updated/)
+        const profileToast = canvas.getByRole('status')
+        assert.ok(profileToast.classList.contains('toast-success'))
+        assert.ok(within(profileToast).getByText('Profile updated.'))
         await link('Edit profile')
         await submit('Upload image')
         await act(async () => {

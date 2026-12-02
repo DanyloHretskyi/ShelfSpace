@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router-dom'
-import { useApi, useSession } from '../../app/providers/contexts'
+import { useApi, useSession, useToast } from '../../app/providers/contexts'
 import { useLoad } from '../../app/useLoad'
-import { Button, EmptyState, ProfileHeader, StatusMessage } from '../../ui'
+import { Button, EmptyState, ProfileHeader } from '../../ui'
 import { ItemsGrid, LoadBoundary, NotFound, ShelvesGrid } from '../shared'
 export function UserProfilePage() {
   const { userId = '' } = useParams()
   const api = useApi()
   const { user: me } = useSession()
-  const [error, setError] = useState('')
+  const showToast = useToast()
   const [busy, setBusy] = useState(false)
   const [params, setParams] = useSearchParams()
   const view = params.get('tab') === 'items' ? 'items' : 'shelves'
@@ -23,12 +23,14 @@ export function UserProfilePage() {
   if (userId === me?.id) return <Navigate to="/profile" replace />
   async function follow() {
     setBusy(true)
-    setError('')
     try {
       await api.toggleFollow(userId)
       state.reload()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update your follow.')
+      showToast(
+        e instanceof Error ? e.message : 'Could not update your follow.',
+        'error',
+      )
     } finally {
       setBusy(false)
     }
@@ -55,7 +57,6 @@ export function UserProfilePage() {
                 </Button>
               }
             />
-            {error && <StatusMessage tone="error">{error}</StatusMessage>}
             <section
               className="panel profile-content stack"
               aria-label="Profile collection"

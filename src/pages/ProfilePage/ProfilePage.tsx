@@ -1,23 +1,24 @@
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useApi, useSession } from '../../app/providers/contexts'
 import { useLoad } from '../../app/useLoad'
+import type { Item } from '../../domain/types'
 import {
   Button,
   ButtonLink,
   EmptyState,
   ProfileHeader,
-  StatusMessage,
   Text,
-  Toast,
-  type ToastProps,
 } from '../../ui'
+import { DeleteItemDialog } from '../DeleteItemDialog'
 import { ItemsGrid, LoadBoundary, ShelvesGrid } from '../shared'
 import { ShelfCreate } from '../ShelfCreate'
 export function ProfilePage() {
   const api = useApi()
   const { user } = useSession()
-  const location = useLocation()
   const navigate = useNavigate()
+  const [deleteTarget, setDeleteTarget] = useState<Item>()
+  const itemsTabButton = useRef<HTMLButtonElement>(null)
   const [params, setParams] = useSearchParams()
   const view = params.get('tab') === 'items' ? 'items' : 'shelves'
   const setView = (tab: 'shelves' | 'items') =>
@@ -26,14 +27,10 @@ export function ProfilePage() {
     shelves: await api.getShelves(user!.id),
     items: (await api.getItems()).filter((item) => item.ownerId === user!.id),
   }))
-  const { message, toast } =
-    (location.state as { message?: string; toast?: ToastProps } | null) ?? {}
   return (
     <LoadBoundary state={state}>
       {({ shelves, items }) => (
         <div className="stack">
-          {message && <StatusMessage>{message}</StatusMessage>}
-          {toast && <Toast key={location.key} {...toast} />}
           <ProfileHeader
             user={user!}
             shelfCount={shelves.length}
@@ -62,6 +59,7 @@ export function ProfilePage() {
                   Shelves · {shelves.length}
                 </Button>
                 <Button
+                  ref={itemsTabButton}
                   variant="ghost"
                   aria-pressed={view === 'items'}
                   onClick={() => setView('items')}
@@ -89,7 +87,15 @@ export function ProfilePage() {
                 />
               )
             ) : items.length ? (
-              <ItemsGrid items={items} users={[user!]} visual />
+              <ItemsGrid
+                items={items}
+                users={[user!]}
+                visual
+                actionsForItem={(item) => ({
+                  editTo: `/items/${item.id}/edit?from=profile`,
+                  onDelete: () => setDeleteTarget(item),
+                })}
+              />
             ) : (
               <EmptyState
                 title="Your first find is waiting"
@@ -105,6 +111,19 @@ export function ProfilePage() {
               />
             )}
           </section>
+          {view === 'items' &&
+            deleteTarget &&
+            deleteTarget.ownerId === user?.id && (
+              <DeleteItemDialog
+                item={deleteTarget}
+                onCancel={() => setDeleteTarget(undefined)}
+                onDeleted={() => {
+                  setDeleteTarget(undefined)
+                  state.reload()
+                  itemsTabButton.current?.focus()
+                }}
+              />
+            )}
           <Text variant="caption" muted>
             Every object has a story. Give yours a place.
           </Text>

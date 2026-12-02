@@ -20,3 +20,5 @@ export const Bookmark: Story = {}
 export const BookmarkFilled: Story = { args: { name: 'bookmark', filled: true } }
 export const Logout: Story = { args: { name: 'logout' } }
 export const Search: Story = { args: { name: 'search' } }
+export const Edit: Story = { args: { name: 'edit' } }
+export const Trash: Story = { args: { name: 'trash' } }

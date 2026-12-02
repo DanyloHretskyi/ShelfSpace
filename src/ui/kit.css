@@ -256,6 +256,30 @@ a.card:hover {
 .visual-card .text-caption {
   color: var(--color-text);
 }
+.item-card-with-actions {
+  position: relative;
+}
+.item-card-actions {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  display: flex;
+  gap: var(--space-1);
+}
+.item-card-actions .button {
+  inline-size: 44px;
+  padding: var(--space-2);
+}
+@media (hover: hover) {
+  .item-card-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .item-card-with-actions:is(:hover, :focus-within) .item-card-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 .image-picker {
   min-width: 0;
 }
@@ -279,6 +303,10 @@ a.card:hover {
 .item-order-controls .button {
   min-width: 44px;
   padding: var(--space-2);
+}
+.button.item-delete,
+.button.item-delete:hover:not(:disabled) {
+  color: var(--color-error);
 }
 .card-bottom {
   display: flex;
@@ -371,6 +399,10 @@ a.card:hover {
 }
 .toast-success > .toast-message {
   color: var(--color-success);
+  border-color: currentColor;
+}
+.toast-error > .toast-message {
+  color: var(--color-error);
   border-color: currentColor;
 }
 @keyframes toast-enter {

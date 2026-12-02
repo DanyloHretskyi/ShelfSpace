@@ -237,6 +237,18 @@ export class InMemoryMockApi implements ShelfSpaceApi {
     if (previousShelf !== item.shelfId) this.normalizeOrder(previousShelf)
     return copy(item)
   }
+  async deleteItem(itemId: string): Promise<void> {
+    const userId = this.me()
+    const item = this.item(itemId)
+    if (item.ownerId !== userId)
+      throw new Error('You can only delete your own items.')
+
+    this.items = this.items.filter((entry) => entry.id !== itemId)
+    this.comments = this.comments.filter((comment) => comment.itemId !== itemId)
+    this.reactions.delete(itemId)
+    for (const savedItems of this.saved.values()) savedItems.delete(itemId)
+    this.normalizeOrder(item.shelfId)
+  }
   private normalizeOrder(shelfId: string) {
     this.items
       .filter((i) => i.shelfId === shelfId)

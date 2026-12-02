@@ -109,6 +109,30 @@ test('saved items, follow counts, reactions, and comments toggle correctly and a
   await api.register('New user', 'other@example.com', 'password123')
   assert.deepEqual(await api.getSaved(), [])
 })
+test('only the item owner can delete it and the shelf order stays contiguous', async () => {
+  const api = new InMemoryMockApi()
+  await assert.rejects(api.deleteItem('hobbit'), /Log in/)
+  await api.register('Another Collector', 'other@example.test', 'password123')
+  await api.toggleSaved('hobbit')
+  await api.toggleReaction('hobbit')
+  await api.addComment('hobbit', 'I enjoyed this edition.')
+  await assert.rejects(api.deleteItem('hobbit'), /only delete your own items/)
+  assert.ok(await api.getItem('hobbit'))
+
+  await api.login(DEMO_EMAIL, DEMO_PASSWORD)
+  await api.deleteItem('hobbit')
+  assert.equal(await api.getItem('hobbit'), undefined)
+  assert.deepEqual((await api.getItems('books')).map((item) => item.order), [0])
+  assert.equal((await api.createItem(payload)).order, 1)
+  assert.deepEqual((await api.search({ keyword: 'Hobbit' })).items, [])
+  await assert.rejects(api.getComments('hobbit'), /Item not found/)
+  await assert.rejects(api.getSocialState('hobbit'), /Item not found/)
+  await assert.rejects(api.deleteItem('hobbit'), /Item not found/)
+
+  await api.login('other@example.test', 'password123')
+  assert.deepEqual(await api.getSaved(), [])
+  assert.ok(await api.getItem('coltrane'))
+})
 test('search combines keyword, category, and tag; read results cannot mutate seed data', async () => {
   const api = await signedIn()
   assert.deepEqual(
@@ -149,8 +173,14 @@ test('future HTTP adapter encodes routes, sends JSON, handles no-content and fai
     })
     await api.getShelf('a/b')
     assert.equal(calls[1].url, '/api/shelves/a%2Fb')
-    globalThis.fetch = async () => new Response(null, { status: 204 })
+    globalThis.fetch = async (input, init) => {
+      calls.push({ url: String(input), init })
+      return new Response(null, { status: 204 })
+    }
     await api.logout()
+    assert.equal(await api.deleteItem('a/b'), undefined)
+    assert.equal(calls.at(-1)?.url, '/api/items/a%2Fb')
+    assert.equal(calls.at(-1)?.init?.method, 'DELETE')
     globalThis.fetch = async () => new Response(null, { status: 500 })
     await assert.rejects(api.getItems(), /500/)
   } finally {

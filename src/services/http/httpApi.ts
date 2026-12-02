@@ -109,6 +109,9 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
       input,
     )
   }
+  deleteItem(id: string) {
+    return this.request<void>(`/items/${encodeURIComponent(id)}`, 'DELETE')
+  }
   moveItem(id: string, direction: 'up' | 'down') {
     return this.request<void>(
       `/items/${encodeURIComponent(id)}/order`,

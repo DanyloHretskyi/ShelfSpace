@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Item, Shelf } from '../domain/types'
 import type { CreateItemInput } from '../services/types'
-import { useApi } from '../app/providers/contexts'
+import { useApi, useToast } from '../app/providers/contexts'
 import { useLoad } from '../app/useLoad'
 import {
   Button,
@@ -27,14 +27,18 @@ export function ItemForm({
   shelves: initialShelves,
   categories: initialCategories,
   item,
+  returnToProfile = false,
 }: {
   initialShelfId?: string
   shelves: Shelf[]
   categories: string[]
   item?: Item
+  returnToProfile?: boolean
 }) {
   const api = useApi()
   const navigate = useNavigate()
+  const showToast = useToast()
+  const openedFromProfile = returnToProfile || !initialShelfId
   const [form, setForm] = useState({
     imageUrl: item?.imageUrl ?? '',
     name: item?.name ?? '',
@@ -61,8 +65,8 @@ export function ItemForm({
   const change = (key: keyof typeof form, value: string) =>
     setForm((previous) => ({ ...previous, [key]: value }))
   function returnWithToast(to: string, message: string, tone: ToastProps['tone']) {
-    const toast: ToastProps = { message, tone, expiresAt: Date.now() + 3000 }
-    navigate(to, { state: { toast } })
+    showToast(message, tone)
+    navigate(to)
   }
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -96,18 +100,16 @@ export function ItemForm({
       const saved = item
         ? await api.updateItem(item.id, input)
         : await api.createItem(input)
-      if (initialShelfId) {
-        const message = item
-          ? `Item “${saved.name}” updated.`
+      const message = item
+        ? `Item “${saved.name}” updated.`
+        : openedFromProfile
+          ? `“${saved.name}” added to your collection.`
           : `Item “${saved.name}” added to the shelf.`
-        returnWithToast(`/shelves/${saved.shelfId}`, message, 'success')
-      } else {
-        returnWithToast(
-          profileItemsPath,
-          `“${saved.name}” added to your collection.`,
-          'success',
-        )
-      }
+      returnWithToast(
+        openedFromProfile ? profileItemsPath : `/shelves/${saved.shelfId}`,
+        message,
+        'success',
+      )
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save this item.')
     } finally {
@@ -296,8 +298,8 @@ export function ItemForm({
           disabled={busy}
           onClick={() =>
             returnWithToast(
-              initialShelfId ? `/shelves/${initialShelfId}` : profileItemsPath,
-              'Changes canceled. No item was saved.',
+              openedFromProfile ? profileItemsPath : `/shelves/${initialShelfId}`,
+              item ? 'Changes canceled.' : 'Changes canceled. No item was saved.',
               'neutral',
             )
           }

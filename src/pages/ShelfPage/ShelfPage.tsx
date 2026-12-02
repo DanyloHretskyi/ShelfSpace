@@ -1,7 +1,8 @@
-import { useLocation, useParams } from 'react-router-dom'
-import { useState } from 'react'
-import { useApi, useSession } from '../../app/providers/contexts'
+import { useParams } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { useApi, useSession, useToast } from '../../app/providers/contexts'
 import { useLoad } from '../../app/useLoad'
+import type { Item } from '../../domain/types'
 import {
   Breadcrumbs,
   Button,
@@ -9,24 +10,22 @@ import {
   EmptyState,
   ItemCard,
   ItemOrderControls,
-  StatusMessage,
   Text,
-  Toast,
-  type ToastProps,
 } from '../../ui'
+import { DeleteItemDialog } from '../DeleteItemDialog'
 import { LoadBoundary, NotFound, PageHeading } from '../shared'
 
 export function ShelfPage() {
   const { shelfId = '' } = useParams()
   const api = useApi()
   const { user } = useSession()
-  const location = useLocation()
+  const showToast = useToast()
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
   const [editingShelfId, setEditingShelfId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Item>()
+  const editShelfButton = useRef<HTMLButtonElement>(null)
   const editing = editingShelfId === shelfId
-  const state = useLoad(`shelf-${shelfId}-${location.key}`, async () => {
+  const state = useLoad(`shelf-${shelfId}`, async () => {
     const shelf = await api.getShelf(shelfId)
     return {
       shelf,
@@ -35,17 +34,18 @@ export function ShelfPage() {
       positions: shelf ? await api.getPositions(shelfId) : [],
     }
   })
-  const toast = (location.state as { toast?: ToastProps } | null)?.toast
   async function move(itemId: string, direction: 'up' | 'down') {
     if (!editing || busy) return
     setBusy(true)
-    setError('')
     try {
       await api.moveItem(itemId, direction)
-      setMessage(`Item moved ${direction}.`)
+      showToast(`Item moved ${direction}.`, 'success')
       state.reload()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not reorder this item.')
+      showToast(
+        e instanceof Error ? e.message : 'Could not reorder this item.',
+        'error',
+      )
     } finally {
       setBusy(false)
     }
@@ -76,6 +76,7 @@ export function ShelfPage() {
                 shelf.ownerId === user?.id && (
                   <div className="row">
                     <Button
+                      ref={editShelfButton}
                       variant="secondary"
                       disabled={busy}
                       aria-pressed={editing}
@@ -92,9 +93,6 @@ export function ShelfPage() {
                 )
               }
             />
-            {toast && <Toast key={location.key} {...toast} />}
-            {message && <StatusMessage>{message}</StatusMessage>}
-            {error && <StatusMessage tone="error">{error}</StatusMessage>}
             {editing && (
               <Text variant="caption" muted>
                 Use the arrows to change display order. Changes are saved as you
@@ -103,32 +101,45 @@ export function ShelfPage() {
             )}
             {items.length ? (
               <div className="grid visual-grid">
-                {items.map((item, index) => (
-                  <div key={item.id} className="stack-small">
-                    <ItemCard
-                      item={item}
-                      ownerName={owner?.name ?? 'Collector'}
-                      visual
-                    />
-                    {shelf.ownerId === user?.id && editing && (
-                      <>
-                        <Text variant="caption" muted>
-                          {positions.find(
-                            (position) => position.id === item.positionId,
-                          )?.code ?? 'No position'}
-                        </Text>
-                        <ItemOrderControls
-                          itemId={item.id}
-                          name={item.name}
-                          first={index === 0}
-                          last={index === items.length - 1}
-                          busy={busy}
-                          onMove={(direction) => void move(item.id, direction)}
-                        />
-                      </>
-                    )}
-                  </div>
-                ))}
+                {items.map((item, index) => {
+                  const ownsItem =
+                    shelf.ownerId === user?.id && item.ownerId === user?.id
+
+                  return (
+                    <div key={item.id} className="stack-small">
+                      <ItemCard
+                        item={item}
+                        ownerName={owner?.name ?? 'Collector'}
+                        visual
+                        actions={
+                          ownsItem
+                            ? {
+                                editTo: `/items/${item.id}/edit`,
+                                onDelete: () => setDeleteTarget(item),
+                                deleteDisabled: busy,
+                              }
+                            : undefined
+                        }
+                      />
+                      {ownsItem && editing && (
+                        <>
+                          <Text variant="caption" muted>
+                            {positions.find(
+                              (position) => position.id === item.positionId,
+                            )?.code ?? 'No position'}
+                          </Text>
+                          <ItemOrderControls
+                            name={item.name}
+                            first={index === 0}
+                            last={index === items.length - 1}
+                            busy={busy}
+                            onMove={(direction) => void move(item.id, direction)}
+                          />
+                        </>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             ) : (
               <EmptyState
@@ -143,6 +154,19 @@ export function ShelfPage() {
                 }
               />
             )}
+            {shelf.ownerId === user?.id &&
+              deleteTarget?.shelfId === shelf.id &&
+              deleteTarget.ownerId === user?.id && (
+                <DeleteItemDialog
+                  item={deleteTarget}
+                  onCancel={() => setDeleteTarget(undefined)}
+                  onDeleted={() => {
+                    setDeleteTarget(undefined)
+                    state.reload()
+                    editShelfButton.current?.focus()
+                  }}
+                />
+              )}
           </div>
         )
       }

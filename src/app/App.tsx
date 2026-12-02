@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { BrowserRouter, useLocation } from 'react-router-dom'
 import { ApiProvider } from './providers/ApiProvider'
 import { SessionProvider } from './providers/SessionProvider'
+import { ToastProvider } from './providers/ToastProvider'
 import { useSession } from './providers/contexts'
 import { AppRoutes } from './router'
 import { Navigation, Spinner, StatusMessage } from '../ui'
@@ -36,13 +37,15 @@ function Shell() {
 export default function App() {
   return (
     <ApiProvider>
-      <SessionProvider>
-        <BrowserRouter
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
-          <Shell />
-        </BrowserRouter>
-      </SessionProvider>
+      <ToastProvider>
+        <SessionProvider>
+          <BrowserRouter
+            future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+          >
+            <Shell />
+          </BrowserRouter>
+        </SessionProvider>
+      </ToastProvider>
     </ApiProvider>
   )
 }

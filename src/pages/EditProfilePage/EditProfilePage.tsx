@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApi, useSession } from '../../app/providers/contexts'
+import { useApi, useSession, useToast } from '../../app/providers/contexts'
 import {
   Button,
   ButtonLink,
@@ -17,6 +17,7 @@ export function EditProfilePage() {
   const api = useApi()
   const { user, refresh } = useSession()
   const navigate = useNavigate()
+  const showToast = useToast()
   const [name, setName] = useState(user!.name)
   const [bio, setBio] = useState(user!.bio)
   const [avatarUrl, setAvatarUrl] = useState(user!.avatarUrl)
@@ -50,7 +51,8 @@ export function EditProfilePage() {
           .filter(Boolean),
       })
       await refresh()
-      navigate('/profile', { state: { message: 'Profile updated.' } })
+      showToast('Profile updated.', 'success')
+      navigate('/profile')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save your profile.')
     } finally {

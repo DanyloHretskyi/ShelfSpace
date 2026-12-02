@@ -6,7 +6,6 @@ const meta = {
   component: ItemOrderControls,
   tags: ['autodocs'],
   args: {
-    itemId: 'hobbit',
     name: 'The Hobbit',
     first: false,
     last: false,

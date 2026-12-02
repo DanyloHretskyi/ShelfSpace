@@ -1,13 +1,11 @@
-import { Button, ButtonLink } from '../Button/Button'
+import { Button } from '../Button/Button'
 export function ItemOrderControls({
-  itemId,
   name,
   first,
   last,
   busy,
   onMove,
 }: {
-  itemId: string
   name: string
   first: boolean
   last: boolean
@@ -38,9 +36,6 @@ export function ItemOrderControls({
       >
         ↓
       </Button>
-      <ButtonLink variant="ghost" to={`/items/${itemId}/edit`}>
-        Edit
-      </ButtonLink>
     </div>
   )
 }
