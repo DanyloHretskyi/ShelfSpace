@@ -41,6 +41,7 @@ export interface ItemActivity extends ItemCounts {
 export type CollectorSummary = Pick<User, 'id' | 'name' | 'avatarUrl'>
 
 export interface ShelfSpaceApi {
+  resetDemoData?(): Promise<void>
   login(email: string, password: string): Promise<Session>
   register(name: string, email: string, password: string): Promise<Session>
   logout(): Promise<void>

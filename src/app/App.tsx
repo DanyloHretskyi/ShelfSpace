@@ -1,13 +1,17 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BrowserRouter, useLocation } from 'react-router-dom'
 import { ApiProvider } from './providers/ApiProvider'
 import { SessionProvider } from './providers/SessionProvider'
 import { ToastProvider } from './providers/ToastProvider'
-import { useSession } from './providers/contexts'
+import { useApi, useSession, useToast } from './providers/contexts'
 import { AppRoutes } from './router'
-import { Navigation, Spinner, StatusMessage } from '../ui'
+import { Button, ConfirmationDialog, Navigation, Spinner, StatusMessage } from '../ui'
+import type { ShelfSpaceApi } from '../services/types'
 function Shell() {
-  const { user, loading, error, logout } = useSession()
+  const { user, loading, error, logout, refresh } = useSession()
+  const api = useApi()
+  const showToast = useToast()
+  const [confirmReset, setConfirmReset] = useState(false)
   const { pathname } = useLocation()
   const header = useRef<HTMLElement>(null)
   const main = useRef<HTMLElement>(null)
@@ -53,14 +57,38 @@ function Shell() {
       </main>
       <footer className="footer">
         <span>© ShelfSpace · Collections with a story</span>
-        <span>Learning prototype · Data resets on refresh</span>
+        <div className="row">
+          <span>Learning prototype</span>
+          {api.resetDemoData && (
+            <Button variant="ghost" onClick={() => setConfirmReset(true)}>
+              Reset demo data
+            </Button>
+          )}
+        </div>
       </footer>
+      {confirmReset && api.resetDemoData && (
+        <ConfirmationDialog
+          title="Reset demo data?"
+          description="This removes changes and uploads in this browser, restores the demo data, and signs you out."
+          confirmLabel="Reset demo data"
+          busyLabel="Resetting…"
+          errorMessage="Could not reset demo data. Try again."
+          destructive
+          onConfirm={() => api.resetDemoData!()}
+          onConfirmed={() => {
+            setConfirmReset(false)
+            void refresh()
+            showToast('Demo data restored.', 'success')
+          }}
+          onCancel={() => setConfirmReset(false)}
+        />
+      )}
     </>
   )
 }
-export default function App() {
+export default function App({ service }: { service?: ShelfSpaceApi }) {
   return (
-    <ApiProvider>
+    <ApiProvider service={service}>
       <ToastProvider>
         <SessionProvider>
           <BrowserRouter

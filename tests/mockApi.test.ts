@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { webcrypto } from 'node:crypto'
 import test from 'node:test'
-import { InMemoryMockApi } from '../src/services/mock/mockApi'
+import { InMemoryMockApi, MockShelfSpaceApi } from '../src/services/mock/mockApi'
+import { MemoryMockRepository } from '../src/services/mock/mockState'
+import { memorySession } from '../src/services/mock/localSession'
+import { StoredImages } from '../src/services/mock/storedImages'
 import { HttpShelfSpaceApi } from '../src/services/http/httpApi'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../src/services/catalog'
 import { CATEGORIES } from '../src/services/catalog'
@@ -21,6 +24,75 @@ async function signedIn() {
   await api.login(DEMO_EMAIL, DEMO_PASSWORD)
   return api
 }
+
+test('binary uploads, edits, and deletion survive service recreation independently of the session', async () => {
+  const repository = new MemoryMockRepository()
+  const session = memorySession()
+  const first = new MockShelfSpaceApi(repository, session, new StoredImages())
+  await first.login(DEMO_EMAIL, DEMO_PASSWORD)
+  const shelf = await first.createShelf({ title: 'Persistent shelf', description: '' })
+  const imageUrl = 'data:image/png;base64,AQID'
+  const item = await first.createItem({ ...payload, shelfId: shelf.id, imageUrl })
+  const profile = (await first.getUser('olena'))!
+  await first.updateProfile({ ...profile, avatarUrl: imageUrl })
+  await first.toggleSaved(item.id)
+  await first.setFollowing('marko', true)
+
+  await repository.read(({ state }) => {
+    const stored = state.items.find(({ id }) => id === item.id)!.imageUrl
+    assert.ok(typeof stored !== 'string' && stored.blob instanceof Blob)
+    const avatar = state.users.find(({ id }) => id === 'olena')!.avatarUrl
+    assert.ok(typeof avatar !== 'string' && avatar.blob instanceof Blob)
+  })
+  const restored = new MockShelfSpaceApi(repository, session, new StoredImages())
+  assert.deepEqual(await restored.getSession(), { userId: 'olena' })
+  assert.equal((await restored.getShelf(shelf.id))?.title, 'Persistent shelf')
+  const upload = (await restored.getItem(item.id))!.imageUrl
+  assert.match(upload, /^blob:/)
+  assert.equal(validateImage(upload), '')
+  assert.deepEqual(new Uint8Array(await (await fetch(upload)).arrayBuffer()), new Uint8Array([1, 2, 3]))
+  assert.equal((await restored.getSaved()).find(({ id }) => id === item.id)?.imageUrl, upload)
+  assert.equal(await restored.isFollowing('marko'), true)
+  await restored.updateItem(item.id, { ...payload, shelfId: shelf.id, name: 'Updated', imageUrl: upload })
+  assert.equal((await restored.getItem(item.id))?.imageUrl, upload)
+  assert.equal((await restored.getItem(item.id))?.name, 'Updated')
+  await restored.deleteItem(item.id)
+  assert.equal(await new MockShelfSpaceApi(repository).getItem(item.id), undefined)
+  await assert.rejects(fetch(upload))
+  await restored.logout()
+  assert.deepEqual(await first.getSession(), { userId: null })
+
+  await first.resetDemoData()
+  assert.equal(await first.getShelf(shelf.id), undefined)
+  assert.equal((await first.getUser('olena'))?.avatarUrl, '')
+  assert.equal((await restored.search({})).items.length, 25)
+  await restored.resetDemoData()
+})
+
+test('local registrations retain only a salted password verifier and reset removes the account', async () => {
+  const repository = new MemoryMockRepository()
+  const session = memorySession()
+  const first = new MockShelfSpaceApi(repository, session)
+  const email = 'persisted-account@example.test'
+  const password = 'registration-password'
+  const { userId } = await first.register('Local collector', email, password)
+  await repository.read(({ accounts }) => {
+    const verifier = accounts.get(userId!)!
+    assert.deepEqual(Object.keys(verifier).sort(), ['hash', 'salt'])
+    assert.equal(verifier.salt.length, 16)
+    assert.equal(verifier.hash.byteLength, 32)
+  })
+
+  const next = new MockShelfSpaceApi(repository, session)
+  assert.deepEqual(await next.getSession(), { userId })
+  await next.logout()
+  await assert.rejects(next.login(email, 'incorrect'), /Check your email and password/)
+  assert.deepEqual(await next.login(email, password), { userId })
+  await next.resetDemoData()
+  assert.deepEqual(await next.getSession(), { userId: null })
+  await assert.rejects(next.login(email, password), /Check your email and password/)
+  await repository.read(({ accounts }) => assert.equal(accounts.size, 0))
+})
 test('wrong credentials leave the session unauthenticated; login and logout work', async () => {
   const api = new InMemoryMockApi()
   await assert.rejects(api.login(DEMO_EMAIL, 'wrong'), {

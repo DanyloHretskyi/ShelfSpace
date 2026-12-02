@@ -57,6 +57,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
   const { createRoot } = await import('react-dom/client')
   const { within, userEvent } = await import('@storybook/test')
   const { default: App } = await import('../src/app/App')
+  const service = new InMemoryMockApi()
   const root = createRoot(document.getElementById('root')!)
   const canvas = within(document.body)
   const user = userEvent.setup({ document })
@@ -84,7 +85,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
   const closeConnections = async (name: 'Followers' | 'Following') =>
     click(within(canvas.getByRole('dialog', { name })).getByRole('button', { name: 'Close' }))
   try {
-    await act(async () => root.render(createElement(App)))
+    await act(async () => root.render(createElement(App, { service })))
     await t.test(
       'private-route guard, invalid credentials, and manual demo login',
       async () => {
@@ -922,7 +923,14 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
     )
     await t.test(
       'registration supports keyboard navigation, validation, and account creation',
-      async () => {
+      async (registrationTest) => {
+        const registration = registrationTest.mock.method(service, 'register')
+        const submitRegistration = async () => {
+          await act(async () => {
+            await user.click(canvas.getByRole('button', { name: 'Create account' }))
+            await registration.mock.calls.at(-1)?.result?.catch(() => {})
+          })
+        }
         const loginMode = canvas.getByRole('button', { name: 'Log in', pressed: true })
         const registerMode = canvas.getByRole('button', { name: 'Register' })
         assert.equal(document.activeElement, document.getElementById('main'))
@@ -969,7 +977,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
 
         await fill('Email', DEMO_EMAIL.toUpperCase())
         await fill('Password', 'Collector123')
-        await submit('Create account')
+        await submitRegistration()
         assert.equal(dom.window.location.pathname, '/login')
         assertFieldError(email, 'This email is already registered.')
         assert.equal(password.getAttribute('aria-invalid'), 'false')
@@ -977,7 +985,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
 
         await fill('Email', 'collector@example.test')
         assert.equal(email.getAttribute('aria-invalid'), 'false')
-        await submit('Create account')
+        await submitRegistration()
         assert.equal(dom.window.location.pathname, '/profile')
         assert.ok(canvas.getByRole('heading', { name: 'New Collector' }))
         await submit('Saved · 0')
@@ -1006,9 +1014,11 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           imageUrl: '/images/books.svg',
         })
       }
-      for (let index = 0; index < 17; index++) {
-        await fixture.register(`Batch fixture collector ${index + 1}`, `batch-${index + 1}@example.test`, DEMO_PASSWORD)
-      }
+      await act(async () => {
+        for (let index = 0; index < 17; index++) {
+          await fixture.register(`Batch fixture collector ${index + 1}`, `batch-${index + 1}@example.test`, DEMO_PASSWORD)
+        }
+      })
       const search = InMemoryMockApi.prototype.search
       const requests = batchTest.mock.method(InMemoryMockApi.prototype, 'search', (query: SearchQuery) =>
         search.call(fixture, query),
@@ -1065,6 +1075,17 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       const fiveItems = group('Items', 5).results
       assert.equal(fiveItems.getAllByRole('link').length, 5)
       assert.equal(fiveItems.queryByRole('button', moreButton), null)
+    })
+    await t.test('reset requires confirmation, restores the demo, and signs out', async () => {
+      const active = await service.getSession()
+      await submit('Reset demo data')
+      await click(within(canvas.getByRole('dialog', { name: 'Reset demo data?' })).getByRole('button', { name: 'Cancel' }))
+      assert.deepEqual(await service.getSession(), active)
+      await submit('Reset demo data')
+      await click(within(canvas.getByRole('dialog', { name: 'Reset demo data?' })).getByRole('button', { name: 'Reset demo data' }))
+      assert.deepEqual(await service.getSession(), { userId: null })
+      assert.equal(dom.window.location.pathname, '/login')
+      assert.ok(canvas.getByText('Demo data restored.'))
     })
   } finally {
     await act(async () => root.unmount())
