@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react'
-import { expect, userEvent, within } from '@storybook/test'
+import { expect, fn, userEvent, within } from '@storybook/test'
 import { InlineCreate } from './InlineCreate'
 
 const createShelfLabel = '+ Create new shelf'
@@ -83,3 +83,18 @@ export const Loading: Story = {
   },
 }
 export const Disabled: Story = { args: { disabled: true } }
+export const WithShelfImage: Story = {
+  args: { imageField: { key: 'coverUrl', label: 'Shelf image (optional)' }, onCreate: fn(async () => {}) },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: createShelfLabel }))
+    await userEvent.type(canvas.getByLabelText('Shelf name *'), 'Favorites')
+    const urlMode = canvas.getByRole('button', { name: 'Image URL' })
+    urlMode.focus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.type(canvas.getByLabelText('Image URL'), '/images/forest.svg')
+    await expect(canvas.getByAltText('Item image preview')).toHaveAttribute('src', '/images/forest.svg')
+    await userEvent.click(canvas.getByRole('button', { name: 'Create' }))
+    await expect(args.onCreate).toHaveBeenCalledWith({ title: 'Favorites', coverUrl: '/images/forest.svg' })
+  },
+}

@@ -3,12 +3,12 @@ import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../Button/Button'
 import { Icon } from '../Icon/Icon'
-import { ItemActionButtons } from '../ItemActionButtons/ItemActionButtons'
 import type { ItemActionButtonsProps } from '../ItemActionButtons/ItemActionButtons'
 import { Text } from '../Text/Text'
 import { Tag } from '../Tag/Tag'
+import { ItemOwnerActions } from './ItemOwnerActions'
 
-export type ItemCardActions = Omit<ItemActionButtonsProps, 'itemName'>
+export type ItemCardActions = Pick<ItemActionButtonsProps, 'editTo' | 'onDelete' | 'deleteDisabled'>
 export interface ItemCardProps {
   item: Item
   ownerName: string
@@ -29,6 +29,7 @@ export function ItemCard({
   bookmark,
 }: ItemCardProps) {
   const countsId = useId()
+  const showSaved = saved && !bookmark
   const owner = (
     <Text variant="caption" muted>
       {ownerName}
@@ -66,8 +67,7 @@ export function ItemCard({
         alt={item.name}
         loading="lazy"
       />
-      {visual && countDisplay}
-      {visual && saved && !bookmark && (
+      {visual && showSaved && (
         <span className="visual-card-bookmark">
           <Icon name="bookmark" filled />
         </span>
@@ -76,7 +76,7 @@ export function ItemCard({
         {!visual && (
           <div className="card-bottom">
             <Tag>{item.category}</Tag>
-            {saved && !bookmark && (
+            {showSaved && (
               <span className="card-saved">
                 <Icon name="bookmark" filled />
                 <Text variant="caption">Saved</Text>
@@ -85,9 +85,9 @@ export function ItemCard({
           </div>
         )}
         <Text variant="h3">{item.name}</Text>
-        {counts && !visual ? (
+        {counts ? (
           <div className="item-card-footer">
-            {owner}
+            {(!visual || saved) && owner}
             {countDisplay}
           </div>
         ) : (!visual || saved) && owner}
@@ -105,7 +105,7 @@ export function ItemCard({
         role="group"
         aria-label={`Actions for ${item.name}`}
       >
-        {actions && <ItemActionButtons {...actions} itemName={item.name} />}
+        {actions && <ItemOwnerActions itemName={item.name} actions={actions} />}
         {bookmark && (
           <Button
             variant="secondary"

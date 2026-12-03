@@ -3,16 +3,20 @@ import { Icon } from '../Icon/Icon'
 
 export interface ItemActionButtonsProps {
   editTo: string
+  onEdit?: () => void
   onDelete: () => void
   deleteDisabled?: boolean
   itemName?: string
+  showLabels?: boolean
 }
 
 export function ItemActionButtons({
   editTo,
+  onEdit,
   onDelete,
   deleteDisabled,
   itemName = 'item',
+  showLabels = false,
 }: ItemActionButtonsProps) {
   return (
     <>
@@ -21,8 +25,10 @@ export function ItemActionButtons({
         to={editTo}
         aria-label={`Edit ${itemName}`}
         title="Edit item"
+        onClick={onEdit}
       >
         <Icon name="edit" />
+        {showLabels && <span className="item-owner-action-label">Edit</span>}
       </ButtonLink>
       <Button
         variant="secondary"
@@ -33,6 +39,7 @@ export function ItemActionButtons({
         onClick={onDelete}
       >
         <Icon name="trash" />
+        {showLabels && <span className="item-owner-action-label">Delete</span>}
       </Button>
     </>
   )

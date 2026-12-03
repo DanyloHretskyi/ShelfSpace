@@ -9,7 +9,7 @@ export function useProfileView(includeSaved = false) {
   const contentView: ProfileView =
     tab === 'items' || (includeSaved && tab === 'saved') ? tab : 'shelves'
   const connectionParam = params.get('connections') ?? tab
-  const connectionView =
+  const connectionView: ProfileConnectionView | null =
     connectionParam === 'followers' || connectionParam === 'following'
       ? connectionParam
       : null

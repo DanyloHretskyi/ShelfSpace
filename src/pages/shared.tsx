@@ -77,7 +77,7 @@ export function ItemsGrid({
   detailsForItem?: (item: Item) => Pick<ItemCardProps, 'saved' | 'counts' | 'bookmark'>
 }) {
   return (
-    <div className={visual ? 'grid visual-grid' : 'grid'}>
+    <div className={visual ? 'grid visual-grid item-grid' : 'grid'}>
       {items.map((item) => (
         <ItemCard
           key={item.id}

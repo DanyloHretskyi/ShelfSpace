@@ -10,7 +10,9 @@ export type CreateItemInput = Omit<
   Item,
   'id' | 'ownerId' | 'createdAt' | 'order' | 'description'
 > & { description?: string }
-export type CreateShelfInput = Pick<Shelf, 'title' | 'description'>
+export type CreateShelfInput = Pick<Shelf, 'title' | 'description'> & { coverUrl?: string }
+export type UpdateShelfInput = Partial<CreateShelfInput>
+export type ItemMove = 'up' | 'down' | number
 export type ProfileInput = Pick<
   User,
   'name' | 'avatarUrl' | 'bio' | 'interests'
@@ -51,14 +53,15 @@ export interface ShelfSpaceApi {
   getShelves(ownerId?: string): Promise<Shelf[]>
   getShelf(id: string): Promise<Shelf | undefined>
   createShelf(input: CreateShelfInput): Promise<Shelf>
+  updateShelf(id: string, input: UpdateShelfInput): Promise<Shelf>
+  updateShelfCover(id: string, coverUrl: string): Promise<Shelf>
   getCategories(): Promise<string[]>
-  createCategory(name: string): Promise<string>
   getItems(shelfId?: string): Promise<Item[]>
   getItem(id: string): Promise<Item | undefined>
   createItem(input: CreateItemInput): Promise<Item>
   updateItem(id: string, input: CreateItemInput): Promise<Item>
   deleteItem(id: string): Promise<void>
-  moveItem(id: string, direction: 'up' | 'down'): Promise<void>
+  moveItem(id: string, move: ItemMove): Promise<void>
   search(query: SearchQuery): Promise<SearchResults>
   getSaved(): Promise<Item[]>
   getSocialState(itemId: string): Promise<SocialState>

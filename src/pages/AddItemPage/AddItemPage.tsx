@@ -11,11 +11,10 @@ export function AddItemPage() {
   const state = useLoad(`add-${shelfId ?? ''}`, async () => ({
     shelf: shelfId ? await api.getShelf(shelfId) : undefined,
     shelves: await api.getShelves(user!.id),
-    categories: await api.getCategories(),
   }))
   return (
     <LoadBoundary state={state}>
-      {({ shelf, shelves, categories }) =>
+      {({ shelf, shelves }) =>
         shelfId && !shelf ? (
           <NotFound title="Shelf not found" />
         ) : shelf && shelf.ownerId !== user!.id ? (
@@ -32,7 +31,6 @@ export function AddItemPage() {
             <ItemForm
               initialShelfId={shelfId}
               shelves={shelves}
-              categories={categories}
             />
           </>
         )

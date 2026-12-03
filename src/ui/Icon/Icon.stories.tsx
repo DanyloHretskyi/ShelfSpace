@@ -27,4 +27,6 @@ export const Trash: Story = { args: { name: 'trash' } }
 export const UserPlus: Story = { args: { name: 'user-plus' } }
 export const UserMinus: Story = { args: { name: 'user-minus' } }
 export const Menu: Story = { args: { name: 'menu' } }
+export const More: Story = { args: { name: 'more' } }
 export const Close: Story = { args: { name: 'close' } }
+export const Sort: Story = { args: { name: 'sort' } }

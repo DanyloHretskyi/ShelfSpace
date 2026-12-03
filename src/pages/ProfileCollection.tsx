@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { ReactNode, Ref } from 'react'
 import { useApi } from '../app/providers/contexts'
 import { useLoad } from '../app/useLoad'
@@ -5,11 +6,14 @@ import type { ProfileView } from '../app/useProfileView'
 import type { Item, Shelf, User } from '../domain/types'
 import { Button, ButtonLink, EmptyState, Text } from '../ui'
 import type { ItemCardActions } from '../ui/ItemCard/ItemCard'
+import { SortMenu } from '../ui/SortMenu/SortMenu'
+import type { SortOrder } from '../ui/SortSelect/sortLabels'
+import { itemOrders, shelfOrders, sortItems, sortShelves } from './contentSort'
 import { ItemsGrid, LoadBoundary, ShelvesGrid } from './shared'
 
 const sectionTitles: Record<ProfileView, string> = {
-  shelves: 'Your shelves',
-  items: 'Your items',
+  shelves: 'Shelves',
+  items: 'Items',
   saved: 'Saved items',
 }
 
@@ -36,9 +40,13 @@ export function ProfileCollection({
   itemsTabRef?: Ref<HTMLButtonElement>
   actionsForItem?: (item: Item) => ItemCardActions | undefined
 }) {
+  const [sortOrders, setSortOrders] = useState<Record<ProfileView, SortOrder>>({
+    shelves: shelfOrders[0],
+    items: itemOrders[0],
+    saved: itemOrders[0],
+  })
   const isOwnProfile = profile.id === viewerId
   const savedCollection = isOwnProfile ? saved : undefined
-  const sectionTitle = isOwnProfile ? sectionTitles[view] : view === 'items' ? 'Items' : 'Shelves'
   const views: { id: ProfileView; label: string; count: number }[] = [
     { id: 'shelves', label: 'Shelves', count: shelves.length },
     { id: 'items', label: 'Items', count: items.length },
@@ -73,12 +81,19 @@ export function ProfileCollection({
       </div>
       <section className="panel stack-small" aria-label="Profile collection">
         <header className="profile-section-header row">
-          <Text variant="h2">{sectionTitle}</Text>
+          <Text variant="h2">{sectionTitles[view]}</Text>
+          <SortMenu
+            key={view}
+            subject={view === 'saved' ? 'saved items' : view}
+            orders={view === 'shelves' ? shelfOrders : itemOrders}
+            value={sortOrders[view]}
+            onChange={(order) => setSortOrders((previous) => ({ ...previous, [view]: order }))}
+          />
           {action}
         </header>
         {view === 'shelves' &&
           (shelves.length ? (
-            <ShelvesGrid shelves={shelves} items={items} />
+            <ShelvesGrid shelves={sortShelves(shelves, items, sortOrders.shelves)} items={items} />
           ) : isOwnProfile ? (
             <EmptyState
               title="Your collection starts here"
@@ -94,7 +109,8 @@ export function ProfileCollection({
           (items.length ? (
             <ProfileItems
               items={items}
-              profile={profile}
+              users={[profile]}
+              sortOrder={sortOrders.items}
               actionsForItem={actionsForItem}
             />
           ) : isOwnProfile ? (
@@ -116,11 +132,11 @@ export function ProfileCollection({
         {view === 'saved' &&
           savedCollection &&
           (savedCollection.items.length ? (
-            <ItemsGrid
+            <ProfileItems
               items={savedCollection.items}
               users={savedCollection.users}
-              savedIds={savedCollection.items.map((item) => item.id)}
-              visual
+              sortOrder={sortOrders.saved}
+              saved
             />
           ) : (
             <EmptyState
@@ -136,11 +152,15 @@ export function ProfileCollection({
 
 function ProfileItems({
   items,
-  profile,
+  users,
+  sortOrder,
+  saved = false,
   actionsForItem,
 }: {
   items: Item[]
-  profile: User
+  users: User[]
+  sortOrder: SortOrder
+  saved?: boolean
   actionsForItem?: (item: Item) => ItemCardActions | undefined
 }) {
   const api = useApi()
@@ -152,9 +172,10 @@ function ProfileItems({
     <LoadBoundary state={state}>
       {(counts) => (
         <ItemsGrid
-          items={items}
-          users={[profile]}
+          items={sortItems(items, sortOrder)}
+          users={users}
           visual
+          savedIds={saved ? itemIds : undefined}
           actionsForItem={actionsForItem}
           detailsForItem={(item) => ({ counts: counts[item.id] })}
         />

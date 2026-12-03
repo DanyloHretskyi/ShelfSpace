@@ -79,12 +79,14 @@ The database stores the current ShelfSpace domain state, including data such as:
 - users and profiles
 - shelves
 - items
-- categories
 - saved items
 - followers and following
 - social interactions
+- uploaded shelf covers
 - uploaded item images
 - uploaded profile avatars
+
+Item categories come from a fixed catalog shared by the item forms and Search. Tags are optional and describe specific details. Existing custom categories without a match become tags on items in Other.
 
 Uploaded local images are stored as binary Blobs rather than Base64 strings.
 
@@ -179,6 +181,8 @@ Users can:
 - follow collectors
 
 Changes are persisted in IndexedDB.
+
+When creating a shelf, you can upload a cover or enter an image URL. On a shelf you own, **Edit shelf** lets you change the name, description, and cover. Removing a custom cover restores the default image. Use **Save shelf changes** to save and stay in edit mode, or **Done editing** to save and return to browsing. The item arrows move one place at a time. To jump to a position, enter its number and press Enter or leave the field.
 
 ## Manual verification
 

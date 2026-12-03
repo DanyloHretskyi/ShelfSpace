@@ -19,10 +19,12 @@ export function ShelfCreate({
         { key: 'title', label: 'Shelf name', required: true, maxLength: 80 },
         { key: 'description', label: 'Description', maxLength: 500 },
       ]}
+      imageField={{ key: 'coverUrl', label: 'Shelf image (optional)' }}
       onCreate={async (values) => {
         const shelf = await api.createShelf({
           title: values.title,
           description: values.description ?? '',
+          coverUrl: values.coverUrl,
         })
         onCreated(shelf)
       }}

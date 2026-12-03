@@ -1,19 +1,22 @@
-import type { Comment, Item, Session, User } from '../../domain/types'
+import type { Comment, Item, Session, Shelf, User } from '../../domain/types'
+import { CATEGORIES } from '../../domain/categories'
 import type {
   CreateItemInput,
   ItemCounts,
+  ItemMove,
   ProfileInput,
   SearchQuery,
   SearchResults,
   ShelfSpaceApi,
   CreateShelfInput,
+  UpdateShelfInput,
 } from '../types'
 import { RegistrationValidationError, validateRegistration } from '../registration'
 import { demoCredentials } from './data'
 import { memorySession } from './localSession'
 import type { SessionStore } from './localSession'
 import { createSeedRecords, MemoryMockRepository } from './mockState'
-import type { MockRepository, MockState, StoredImage, StoredItem, StoredUser } from './mockState'
+import type { MockRepository, MockState, StoredImage, StoredItem, StoredShelf, StoredUser } from './mockState'
 import { createVerifier, matchesVerifier } from './passwordVerifier'
 import type { StoredImages } from './storedImages'
 
@@ -49,6 +52,12 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
 
   private viewItem(item: StoredItem): Item {
     return { ...item, imageUrl: this.imageUrl(item.imageUrl) }
+  }
+
+  private viewShelf({ customCover, ...shelf }: StoredShelf): Shelf {
+    if (!customCover) return shelf
+    const coverUrl = this.imageUrl(customCover)
+    return { ...shelf, coverUrl, customCoverUrl: coverUrl }
   }
 
   private me(state: MockState) {
@@ -153,12 +162,13 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
   }
   async getShelves(ownerId?: string) {
     return this.read((state) => {
-      return copy(state.shelves.filter((s) => !ownerId || s.ownerId === ownerId))
+      return state.shelves.filter((s) => !ownerId || s.ownerId === ownerId).map((shelf) => this.viewShelf(shelf))
     })
   }
   async getShelf(shelfId: string) {
     return this.read((state) => {
-      return copy(state.shelves.find((s) => s.id === shelfId))
+      const shelf = state.shelves.find((s) => s.id === shelfId)
+      return shelf && this.viewShelf(shelf)
     })
   }
   private ownShelf(state: MockState, shelfId: string) {
@@ -167,47 +177,53 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
       throw new Error('You can only change your own shelves.')
     return shelf
   }
+  private shelfTitle(state: MockState, ownerId: string, name: string, shelfId?: string) {
+    const title = name.trim()
+    if (!title || title.length > 80)
+      throw new Error('Enter a shelf name of 1–80 characters.')
+    if (state.shelves.some((shelf) => shelf.ownerId === ownerId && shelf.id !== shelfId &&
+      shelf.title.toLowerCase() === title.toLowerCase()))
+      throw new Error('You already have a shelf with this name.')
+    return title
+  }
   async createShelf(input: CreateShelfInput) {
-    return this.write((state) => {
+    const shelf = await this.write((state) => {
       const ownerId = this.me(state)
-      const title = input.title.trim()
-      if (!title || title.length > 80)
-        throw new Error('Enter a shelf name of 1–80 characters.')
-      if (
-        state.shelves.some(
-          (s) =>
-            s.ownerId === ownerId &&
-            s.title.toLowerCase() === title.toLowerCase(),
-        )
-      )
-        throw new Error('You already have a shelf with this name.')
-      const shelf = {
+      const title = this.shelfTitle(state, ownerId, input.title)
+      const cover = input.coverUrl?.trim()
+      const shelf: StoredShelf = {
         id: id(),
         ownerId,
         title,
         description: input.description.trim(),
         coverUrl: '/images/books.svg',
+        customCover: cover ? this.images?.store(cover) ?? cover : undefined,
       }
       state.shelves.push(shelf)
       return copy(shelf)
     })
+    return this.viewShelf(shelf)
+  }
+  async updateShelf(shelfId: string, input: UpdateShelfInput) {
+    const shelf = await this.write((state) => {
+      const shelf = this.ownShelf(state, shelfId)
+      if (input.title !== undefined)
+        shelf.title = this.shelfTitle(state, shelf.ownerId, input.title, shelf.id)
+      if (input.description !== undefined) shelf.description = input.description.trim()
+      if (input.coverUrl !== undefined) {
+        const cover = input.coverUrl.trim()
+        if (cover) shelf.customCover = this.images?.store(cover) ?? cover
+        else delete shelf.customCover
+      }
+      return copy(shelf)
+    })
+    return this.viewShelf(shelf)
+  }
+  updateShelfCover(shelfId: string, coverUrl: string) {
+    return this.updateShelf(shelfId, { coverUrl })
   }
   async getCategories() {
-    return this.read((state) => {
-      return copy(state.categories)
-    })
-  }
-  async createCategory(name: string) {
-    return this.write((state) => {
-      this.me(state)
-      const category = name.trim()
-      if (!category || category.length > 60)
-        throw new Error('Enter a category name of 1–60 characters.')
-      if (state.categories.some((c) => c.toLowerCase() === category.toLowerCase()))
-        throw new Error('This category already exists. Select it from the list.')
-      state.categories.push(category)
-      return category
-    })
+    return [...CATEGORIES]
   }
   async getItems(shelfId?: string) {
     return this.read((state) => {
@@ -254,8 +270,8 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
       )
     )
       throw new Error('Complete the required item fields.')
-    if (!state.categories.includes(input.category))
-      throw new Error('Select an existing category or add a custom category.')
+    if (!CATEGORIES.includes(input.category))
+      throw new Error('Select a category from the list.')
   }
   async updateItem(itemId: string, input: CreateItemInput): Promise<Item> {
     const item = await this.write((state) => {
@@ -293,30 +309,30 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
       this.normalizeOrder(state, item.shelfId)
     })
   }
-  private normalizeOrder(state: MockState, shelfId: string) {
-    state.items
+  private itemsInOrder(state: MockState, shelfId: string) {
+    return state.items
       .filter((i) => i.shelfId === shelfId)
       .sort((a, b) => a.order - b.order)
-      .forEach((item, index) => {
-        item.order = index
-      })
   }
-  async moveItem(itemId: string, direction: 'up' | 'down') {
+  private normalizeOrder(state: MockState, shelfId: string) {
+    this.itemsInOrder(state, shelfId).forEach((item, index) => { item.order = index })
+  }
+  async moveItem(itemId: string, move: ItemMove) {
     return this.write((state) => {
       const item = this.item(state, itemId)
       if (item.ownerId !== this.me(state))
         throw new Error('You can only reorder your own items.')
-      this.normalizeOrder(state, item.shelfId)
-      const items = state.items
-        .filter((i) => i.shelfId === item.shelfId)
-        .sort((a, b) => a.order - b.order)
-      const index = items.findIndex((i) => i.id === itemId)
-      const next = index + (direction === 'up' ? -1 : 1)
-      if (next < 0 || next >= items.length) return
-      ;[items[index].order, items[next].order] = [
-        items[next].order,
-        items[index].order,
-      ]
+      this.ownShelf(state, item.shelfId)
+      const items = this.itemsInOrder(state, item.shelfId)
+      const index = items.indexOf(item)
+      if (typeof move === 'number' && (!Number.isInteger(move) || move < 1 || move > items.length))
+        throw new Error(`Enter a position from 1 to ${items.length}.`)
+      const next = typeof move === 'number' ? move - 1 : index + (move === 'up' ? -1 : 1)
+      if (next >= 0 && next < items.length && next !== index) {
+        items.splice(index, 1)
+        items.splice(next, 0, item)
+      }
+      items.forEach((entry, position) => { entry.order = position })
     })
   }
   async search(query: SearchQuery): Promise<SearchResults> {
@@ -347,11 +363,9 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
             { ...counts[id], saved: savedItems?.has(id) ?? false },
           ] as const),
         ),
-        shelves: state.shelves.filter(
-          (s) =>
-            match([s.title, s.description]) &&
-            (!filtered || items.some((i) => i.shelfId === s.id)),
-        ),
+        shelves: state.shelves
+          .filter((s) => match([s.title, s.description]) && (!filtered || items.some((i) => i.shelfId === s.id)))
+          .map((shelf) => this.viewShelf(shelf)),
         users: state.users
           .filter(
             (u) =>

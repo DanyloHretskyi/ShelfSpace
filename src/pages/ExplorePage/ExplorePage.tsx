@@ -5,16 +5,20 @@ import { useApi, useSession, useToast } from '../../app/providers/contexts'
 import { useFollowCollector } from '../../app/useFollowCollector'
 import { useLoad } from '../../app/useLoad'
 import type { Item } from '../../domain/types'
+import { resolveCategory } from '../../domain/categories'
 import {
   Button,
+  CategorySelect,
   EmptyState,
   Input,
   CollectorCard,
   ConfirmationDialog,
-  Select,
   Text,
   ResultGroup,
+  SortSelect,
 } from '../../ui'
+import type { SortOrder } from '../../ui/SortSelect/SortSelect'
+import { itemOrders, sortCollectors, sortItems, sortShelves } from '../contentSort'
 import { ItemsGrid, LoadBoundary, PageHeading, ShelvesGrid } from '../shared'
 
 const RESULT_BATCH_SIZE = 8
@@ -24,18 +28,19 @@ export function ExplorePage() {
   const { user } = useSession()
   const showToast = useToast()
   const [params, setParams] = useSearchParams()
+  const appliedCategory = resolveCategory(params.get('category') ?? '') ?? ''
   const [keyword, setKeyword] = useState(params.get('keyword') ?? '')
-  const [category, setCategory] = useState(params.get('category') ?? '')
+  const [category, setCategory] = useState(appliedCategory)
   const [tag, setTag] = useState(params.get('tag') ?? '')
+  const [sortOrder, setSortOrder] = useState<SortOrder>(itemOrders[0])
   const [bookmarks, setBookmarks] = useState<
     Record<string, { saved?: boolean; busy: boolean }>
   >({})
-  const categories = useLoad('categories', () => api.getCategories())
   const state = useLoad(`explore-${user?.id}-${params}`, async () => {
     const [results, allItems, following] = await Promise.all([
       api.search({
         keyword: params.get('keyword') ?? '',
-        category: params.get('category') ?? '',
+        category: appliedCategory,
         tag: params.get('tag') ?? '',
       }),
       api.getItems(),
@@ -99,22 +104,18 @@ export function ExplorePage() {
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
         />
-        <Select
+        <CategorySelect
           label="Category"
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option value="">All categories</option>
-          {(categories.data ?? []).map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </Select>
+          onChange={setCategory}
+        />
         <Input
           label="Tag"
           placeholder="For example, jazz"
           value={tag}
           onChange={(e) => setTag(e.target.value)}
         />
+        <SortSelect subject="search results" orders={itemOrders} value={sortOrder} onChange={setSortOrder} />
         <Button type="submit">Search</Button>
       </form>
       <section className="section">
@@ -142,7 +143,7 @@ export function ExplorePage() {
               <div className="stack">
                 <SearchResultGroup
                   title="Items"
-                  results={items}
+                  results={sortItems(items, sortOrder)}
                   emptyMessage="No items match this search."
                 >
                   {(visibleItems) => (
@@ -163,7 +164,7 @@ export function ExplorePage() {
                 </SearchResultGroup>
                 <SearchResultGroup
                   title="Shelves"
-                  results={shelves}
+                  results={sortShelves(shelves, allItems, sortOrder)}
                   emptyMessage="No shelves match this search."
                 >
                   {(visibleShelves) => (
@@ -172,7 +173,7 @@ export function ExplorePage() {
                 </SearchResultGroup>
                 <SearchResultGroup
                   title="Collectors"
-                  results={users}
+                  results={sortCollectors(users, sortOrder)}
                   emptyMessage="No collectors match this search."
                 >
                   {(visibleUsers) => (

@@ -5,16 +5,19 @@ import type {
   Shelf,
   User,
 } from '../../domain/types'
+import { CATEGORIES } from '../../domain/categories'
 import type {
   CollectorSummary,
   CreateItemInput,
   ItemCounts,
+  ItemMove,
   ProfileInput,
   SearchQuery,
   SearchResults,
   ShelfSpaceApi,
   SocialState,
   CreateShelfInput,
+  UpdateShelfInput,
 } from '../types'
 
 // Future REST adapter; deliberately not selected by createApi().
@@ -73,11 +76,14 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
   createShelf(input: CreateShelfInput) {
     return this.request<Shelf>('/shelves', 'POST', input)
   }
-  getCategories() {
-    return this.request<string[]>('/categories')
+  updateShelf(id: string, input: UpdateShelfInput) {
+    return this.request<Shelf>(`/shelves/${encodeURIComponent(id)}`, 'PATCH', input)
   }
-  createCategory(name: string) {
-    return this.request<string>('/categories', 'POST', { name })
+  updateShelfCover(id: string, coverUrl: string) {
+    return this.updateShelf(id, { coverUrl })
+  }
+  async getCategories() {
+    return [...CATEGORIES]
   }
   getItems(shelfId?: string) {
     return this.request<Item[]>(
@@ -100,11 +106,11 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
   deleteItem(id: string) {
     return this.request<void>(`/items/${encodeURIComponent(id)}`, 'DELETE')
   }
-  moveItem(id: string, direction: 'up' | 'down') {
+  moveItem(id: string, move: ItemMove) {
     return this.request<void>(
       `/items/${encodeURIComponent(id)}/order`,
       'PATCH',
-      { direction },
+      typeof move === 'number' ? { position: move } : { direction: move },
     )
   }
   search(query: SearchQuery) {
