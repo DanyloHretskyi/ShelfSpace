@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Button, ButtonLink } from '../Button/Button'
+import { Button } from '../Button/Button'
 import { Icon } from '../Icon/Icon'
+import { ItemActionButtons } from '../ItemActionButtons/ItemActionButtons'
 import type { ItemCardActions } from './ItemCard'
 
 export function ItemOwnerActions({ itemName, actions }: {
@@ -58,30 +59,16 @@ export function ItemOwnerActions({ itemName, actions }: {
         <Icon name="more" />
       </Button>
       <div id={id} ref={options} className="item-owner-actions-options">
-        <ButtonLink
-          variant="secondary"
-          to={actions.editTo}
-          aria-label={`Edit ${itemName}`}
-          title="Edit item"
-          onClick={close}
-        >
-          <Icon name="edit" />
-          <span className="item-owner-action-label">Edit</span>
-        </ButtonLink>
-        <Button
-          variant="secondary"
-          className="item-delete"
-          disabled={actions.deleteDisabled}
-          aria-label={`Delete ${itemName}`}
-          title="Delete item"
-          onClick={() => {
+        <ItemActionButtons
+          {...actions}
+          itemName={itemName}
+          showLabels
+          onEdit={close}
+          onDelete={() => {
             close()
             actions.onDelete()
           }}
-        >
-          <Icon name="trash" />
-          <span className="item-owner-action-label">Delete</span>
-        </Button>
+        />
       </div>
     </div>
   )

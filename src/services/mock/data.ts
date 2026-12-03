@@ -1,4 +1,4 @@
-import type { Comment, Item, Shelf, User } from '../../domain/types'
+import type { Item, Shelf, User } from '../../domain/types'
 import { demoCollections } from './demoCollections'
 
 const demoCollectorIds = demoCollections.map(({ id }) => id)
@@ -192,13 +192,4 @@ export const seedItems: Item[] = [
       createdAt: '2026-11-06T12:00:00Z',
     })),
   ),
-]
-export const seedComments: Comment[] = [
-  {
-    id: 'comment-1',
-    itemId: 'coltrane',
-    authorId: 'sofia',
-    text: 'Wonderful find! The cover is special too.',
-    createdAt: '2026-11-02T10:00:00Z',
-  },
 ]

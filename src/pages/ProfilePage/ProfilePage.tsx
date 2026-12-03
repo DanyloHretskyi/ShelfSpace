@@ -11,7 +11,6 @@ import { ProfileCollection } from '../ProfileCollection'
 import { ProfileSocialStats } from '../ProfileSocialStats'
 import { LoadBoundary } from '../shared'
 import { ShelfCreate } from '../ShelfCreate'
-import { useProfileContent } from '../useProfileContent'
 export function ProfilePage() {
   const api = useApi()
   const { user } = useSession()
@@ -19,8 +18,7 @@ export function ProfilePage() {
   const navigate = useNavigate()
   const [deleteTarget, setDeleteTarget] = useState<Item>()
   const itemsTabButton = useRef<HTMLButtonElement>(null)
-  const { view, setView } = useProfileView(true)
-  const { contentView, connectionView, toggleConnections } = useProfileContent(view, setView)
+  const { contentView, setView, connectionView, toggleConnections } = useProfileView(true)
 
   const state = useLoad(`profile-${profile.id}`, async () => {
     const [shelves, items, followers, following, savedItems] = await Promise.all([

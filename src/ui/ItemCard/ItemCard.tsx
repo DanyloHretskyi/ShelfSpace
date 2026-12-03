@@ -3,15 +3,12 @@ import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../Button/Button'
 import { Icon } from '../Icon/Icon'
+import type { ItemActionButtonsProps } from '../ItemActionButtons/ItemActionButtons'
 import { Text } from '../Text/Text'
 import { Tag } from '../Tag/Tag'
 import { ItemOwnerActions } from './ItemOwnerActions'
 
-export interface ItemCardActions {
-  editTo: string
-  onDelete: () => void
-  deleteDisabled?: boolean
-}
+export type ItemCardActions = Pick<ItemActionButtonsProps, 'editTo' | 'onDelete' | 'deleteDisabled'>
 export interface ItemCardProps {
   item: Item
   ownerName: string

@@ -6,9 +6,9 @@ import { useLoad } from '../../app/useLoad'
 import {
   Breadcrumbs,
   Button,
-  ButtonLink,
   EmptyState,
   Icon,
+  ItemActionButtons,
   ProfilePreview,
   Tag,
   Text,
@@ -102,24 +102,11 @@ export function ItemDetailsPage() {
                     </Text>
                     {ownsItem && (
                       <div className="item-card-actions" role="group" aria-label="Item actions">
-                        <ButtonLink
-                          to={`/items/${itemId}/edit`}
-                          variant="secondary"
-                          aria-label="Edit item"
-                          title="Edit item"
-                        >
-                          <Icon name="edit" />
-                        </ButtonLink>
-                        <Button
-                          variant="secondary"
-                          className="item-delete"
-                          aria-label="Delete item"
-                          title="Delete item"
-                          disabled={busy}
-                          onClick={() => setDeleteItemId(data.item.id)}
-                        >
-                          <Icon name="trash" />
-                        </Button>
+                        <ItemActionButtons
+                          editTo={`/items/${itemId}/edit`}
+                          deleteDisabled={busy}
+                          onDelete={() => setDeleteItemId(data.item.id)}
+                        />
                       </div>
                     )}
                   </div>

@@ -7,14 +7,12 @@ import { Button, ConfirmationDialog, ProfileHeader } from '../../ui'
 import { ProfileCollection } from '../ProfileCollection'
 import { ProfileSocialStats } from '../ProfileSocialStats'
 import { LoadBoundary, NotFound } from '../shared'
-import { useProfileContent } from '../useProfileContent'
 export function UserProfilePage() {
   const { userId = '' } = useParams()
   const api = useApi()
   const { user: me } = useSession()
   const { search } = useLocation()
-  const { view, setView } = useProfileView()
-  const { contentView, connectionView, toggleConnections } = useProfileContent(view, setView)
+  const { contentView, setView, connectionView, toggleConnections } = useProfileView()
   const state = useLoad(`user-${userId}-${me?.id}`, async () => {
     const user = await api.getUser(userId)
     if (!user) return null

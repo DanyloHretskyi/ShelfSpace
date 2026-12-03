@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { webcrypto } from 'node:crypto'
 import test from 'node:test'
 import { InMemoryMockApi, MockShelfSpaceApi } from '../src/services/mock/mockApi'
-import { MemoryMockRepository, migrateLegacyCategories } from '../src/services/mock/mockState'
+import { applyDemoActivity, createSeedRecords, MemoryMockRepository, migrateLegacyCategories } from '../src/services/mock/mockState'
 import type { MockState } from '../src/services/mock/mockState'
 import { memorySession } from '../src/services/mock/localSession'
 import { StoredImages } from '../src/services/mock/storedImages'
@@ -25,6 +25,58 @@ async function signedIn() {
   await api.login(DEMO_EMAIL, DEMO_PASSWORD)
   return api
 }
+
+test('adding demo activity preserves existing comments and likes and skips deleted items', () => {
+  const { state } = createSeedRecords()
+  delete state.demoActivityVersion
+  state.items = state.items.filter(({ id }) => id !== 'camera')
+  state.comments = state.comments.filter(({ id }) => id === 'comment-1')
+  const existingComment = {
+    id: 'existing-comment',
+    itemId: 'hobbit',
+    authorId: 'olena',
+    text: 'My note about this edition.',
+    createdAt: '2026-12-01T10:00:00Z',
+  }
+  state.comments.push(existingComment)
+  state.reactions = new Map([['hobbit', new Set(['olena', 'marta'])]])
+
+  assert.equal(applyDemoActivity(state), true)
+  assert.deepEqual(state.comments.find(({ id }) => id === existingComment.id), existingComment)
+  assert.equal(state.comments.filter(({ id }) => id === 'comment-1').length, 1)
+  assert.equal(state.comments.some(({ itemId }) => itemId === 'camera'), false)
+  assert.equal(state.reactions.has('camera'), false)
+  const hobbitLikes = state.reactions.get('hobbit')!
+  assert.equal(hobbitLikes.has('olena'), true)
+  assert.equal(hobbitLikes.size, 5)
+
+  hobbitLikes.delete('marta')
+  assert.equal(applyDemoActivity(state), false)
+  assert.equal(hobbitLikes.has('marta'), false)
+})
+
+test('adding demo followers preserves existing follows and skips previously applied item activity', () => {
+  const { state } = createSeedRecords()
+  state.demoActivityVersion = 1
+  state.follows = new Map([
+    ['olena', new Set(['veronika'])],
+    ['marko', new Set(['olena', 'roman'])],
+  ])
+  state.users = state.users.filter(({ id }) => id !== 'bohdan')
+  state.comments = state.comments.filter(({ id }) => id === 'comment-1')
+  state.reactions.get('hobbit')!.delete('marta')
+
+  assert.equal(applyDemoActivity(state), true)
+  assert.deepEqual(state.follows.get('olena'), new Set(['veronika']))
+  assert.deepEqual(state.follows.get('marko'), new Set(['olena', 'roman', 'andrii']))
+  assert.equal(state.follows.has('bohdan'), false)
+  assert.equal(state.comments.length, 1)
+  assert.equal(state.reactions.get('hobbit')!.has('marta'), false)
+
+  state.follows.get('marko')!.delete('andrii')
+  assert.equal(applyDemoActivity(state), false)
+  assert.equal(state.follows.get('marko')!.has('andrii'), false)
+})
 
 test('binary uploads, edits, and deletion survive service recreation independently of the session', async () => {
   const repository = new MemoryMockRepository()
@@ -251,10 +303,12 @@ test('saved items, follow counts, reactions, and comments toggle correctly and a
   assert.equal(await api.toggleFollow('marko'), false)
   assert.equal((await api.getUser('marko'))!.followerCount, before)
   await assert.rejects(api.toggleFollow('olena'))
+  const startingLikes = (await api.getSocialState('coltrane')).reactionCount
+  assert.equal(startingLikes, 5)
   await api.toggleReaction('coltrane')
-  assert.equal((await api.getSocialState('coltrane')).reactionCount, 1)
+  assert.equal((await api.getSocialState('coltrane')).reactionCount, startingLikes + 1)
   await api.toggleReaction('coltrane')
-  assert.equal((await api.getSocialState('coltrane')).reactionCount, 0)
+  assert.equal((await api.getSocialState('coltrane')).reactionCount, startingLikes)
   await assert.rejects(api.addComment('coltrane', ' '))
   const comment = await api.addComment('coltrane', 'Wonderful!')
   assert.equal(comment.authorId, 'olena')
@@ -376,7 +430,7 @@ test('search returns current activity counts and the signed-in collector’s boo
   const api = await signedIn()
   const query = { keyword: 'Hobbit' }
   assert.deepEqual((await api.search(query)).itemActivity, {
-    hobbit: { saved: false, reactionCount: 0, commentCount: 0 },
+    hobbit: { saved: false, reactionCount: 4, commentCount: 3 },
   })
 
   await api.toggleSaved('hobbit')
@@ -384,19 +438,19 @@ test('search returns current activity counts and the signed-in collector’s boo
   await api.addComment('hobbit', 'A favorite edition.')
   assert.deepEqual((await api.search(query)).itemActivity.hobbit, {
     saved: true,
-    reactionCount: 1,
-    commentCount: 1,
+    reactionCount: 5,
+    commentCount: 4,
   })
   assert.deepEqual(await api.getItemCounts(['hobbit', 'forest']), {
-    hobbit: { reactionCount: 1, commentCount: 1 },
-    forest: { reactionCount: 0, commentCount: 0 },
+    hobbit: { reactionCount: 5, commentCount: 4 },
+    forest: { reactionCount: 3, commentCount: 2 },
   })
 
   await api.register('Another collector', 'activity@example.test', 'password123')
   assert.deepEqual((await api.search(query)).itemActivity.hobbit, {
     saved: false,
-    reactionCount: 1,
-    commentCount: 1,
+    reactionCount: 5,
+    commentCount: 4,
   })
 })
 test('future HTTP adapter encodes routes, sends JSON, handles no-content and failure responses', async () => {
