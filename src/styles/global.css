@@ -138,6 +138,30 @@ p {
 .page-heading:has(+ .item-form) {
   margin-block-end: var(--space-4);
 }
+.shelf-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.shelf-cover {
+  inline-size: calc(var(--space-8) * 2);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+}
+.shelf-heading > .page-heading > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shelf-heading:has(+ .shelf-settings) > .page-heading {
+  margin-block-end: 0;
+}
+.shelf-settings textarea.control {
+  min-height: calc(var(--space-8) * 2);
+}
+.shelf-settings .image-preview {
+  max-block-size: calc(var(--space-8) * 4);
+}
 .item-form {
   padding-block: var(--space-4);
   gap: var(--space-3);

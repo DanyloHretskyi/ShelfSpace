@@ -9,12 +9,14 @@ import type {
   CollectorSummary,
   CreateItemInput,
   ItemCounts,
+  ItemMove,
   ProfileInput,
   SearchQuery,
   SearchResults,
   ShelfSpaceApi,
   SocialState,
   CreateShelfInput,
+  UpdateShelfInput,
 } from '../types'
 
 // Future REST adapter; deliberately not selected by createApi().
@@ -73,6 +75,12 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
   createShelf(input: CreateShelfInput) {
     return this.request<Shelf>('/shelves', 'POST', input)
   }
+  updateShelf(id: string, input: UpdateShelfInput) {
+    return this.request<Shelf>(`/shelves/${encodeURIComponent(id)}`, 'PATCH', input)
+  }
+  updateShelfCover(id: string, coverUrl: string) {
+    return this.updateShelf(id, { coverUrl })
+  }
   getCategories() {
     return this.request<string[]>('/categories')
   }
@@ -100,11 +108,11 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
   deleteItem(id: string) {
     return this.request<void>(`/items/${encodeURIComponent(id)}`, 'DELETE')
   }
-  moveItem(id: string, direction: 'up' | 'down') {
+  moveItem(id: string, move: ItemMove) {
     return this.request<void>(
       `/items/${encodeURIComponent(id)}/order`,
       'PATCH',
-      { direction },
+      typeof move === 'number' ? { position: move } : { direction: move },
     )
   }
   search(query: SearchQuery) {

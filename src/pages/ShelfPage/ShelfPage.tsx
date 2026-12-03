@@ -1,17 +1,25 @@
 import { useParams } from 'react-router-dom'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import { useApi, useSession, useToast } from '../../app/providers/contexts'
 import { useLoad } from '../../app/useLoad'
-import type { Item } from '../../domain/types'
+import type { Item, Shelf } from '../../domain/types'
+import type { ItemMove, UpdateShelfInput } from '../../services/types'
 import {
   Breadcrumbs,
   Button,
   ButtonLink,
   EmptyState,
+  ImagePicker,
+  Input,
   ItemCard,
   ItemOrderControls,
+  StatusMessage,
   Text,
+  Textarea,
 } from '../../ui'
+import type { ImageStatus } from '../../ui/ImagePicker/ImagePicker'
+import { validateImage } from '../../ui/ImagePicker/imageValidation'
 import { DeleteItemDialog } from '../DeleteItemDialog'
 import { LoadBoundary, NotFound, PageHeading } from '../shared'
 
@@ -23,6 +31,7 @@ export function ShelfPage() {
   const [busy, setBusy] = useState(false)
   const [editingShelfId, setEditingShelfId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Item>()
+  const settingsId = useId()
   const editShelfButton = useRef<HTMLButtonElement>(null)
   const editing = editingShelfId === shelfId
   const state = useLoad(`shelf-${shelfId}`, async () => {
@@ -33,12 +42,15 @@ export function ShelfPage() {
       owner: shelf ? await api.getUser(shelf.ownerId) : undefined,
     }
   })
-  async function move(itemId: string, direction: 'left' | 'right') {
+  async function move(itemId: string, move: ItemMove) {
     if (!editing || busy) return
     setBusy(true)
     try {
-      await api.moveItem(itemId, direction === 'left' ? 'up' : 'down')
-      showToast(`Item moved ${direction}.`, 'success')
+      await api.moveItem(itemId, move)
+      showToast(
+        typeof move === 'number' ? `Item moved to position ${move}.` : `Item moved ${move === 'up' ? 'left' : 'right'}.`,
+        'success',
+      )
       state.reload()
     } catch (e) {
       showToast(
@@ -48,6 +60,21 @@ export function ShelfPage() {
     } finally {
       setBusy(false)
     }
+  }
+  async function saveShelf(input: UpdateShelfInput) {
+    setBusy(true)
+    try {
+      const shelf = await api.updateShelf(shelfId, input)
+      state.reload()
+      showToast('Shelf updated.', 'success')
+      return shelf
+    } finally {
+      setBusy(false)
+    }
+  }
+  function finishEditing() {
+    setEditingShelfId(null)
+    editShelfButton.current?.focus()
   }
   return (
     <LoadBoundary state={state}>
@@ -67,36 +94,55 @@ export function ShelfPage() {
               ]}
               current={shelf.title}
             />
-            <PageHeading
-              title={shelf.title}
-              description={shelf.description}
-              eyebrow={`Items: ${items.length}`}
-              action={
-                shelf.ownerId === user?.id && (
-                  <div className="row">
-                    <Button
-                      ref={editShelfButton}
-                      variant="secondary"
-                      disabled={busy}
-                      aria-pressed={editing}
-                      onClick={() =>
-                        setEditingShelfId(editing ? null : shelfId)
-                      }
-                    >
-                      {editing ? 'Done editing' : 'Edit shelf'}
-                    </Button>
-                    <ButtonLink to={`/shelves/${shelfId}/add`}>
-                      + Add item
-                    </ButtonLink>
-                  </div>
-                )
-              }
-            />
-            {editing && (
-              <Text variant="caption" muted>
-                Use the left and right arrows to reorder items. Changes are
-                saved as you move them.
-              </Text>
+            <div className="shelf-heading">
+              <img className="shelf-cover" src={shelf.coverUrl} alt="" />
+              <PageHeading
+                title={shelf.title}
+                description={shelf.description}
+                eyebrow={`Items: ${items.length}`}
+                action={
+                  shelf.ownerId === user?.id && (
+                    <div className="row">
+                      <Button
+                        ref={editShelfButton}
+                        variant="secondary"
+                        disabled={busy}
+                        aria-pressed={editing}
+                        type={editing ? 'submit' : 'button'}
+                        form={editing ? settingsId : undefined}
+                        value={editing ? 'done' : undefined}
+                        onClick={editing ? undefined : (event) => {
+                          // This button becomes a submit button before the click's default action.
+                          event.preventDefault()
+                          setEditingShelfId(shelfId)
+                        }}
+                      >
+                        {editing ? 'Done editing' : 'Edit shelf'}
+                      </Button>
+                      <ButtonLink to={`/shelves/${shelfId}/add`}>
+                        + Add item
+                      </ButtonLink>
+                    </div>
+                  )
+                }
+              />
+            </div>
+            {shelf.ownerId === user?.id && editing && (
+              <>
+                <ShelfSettingsForm
+                  key={shelf.id}
+                  id={settingsId}
+                  shelf={shelf}
+                  busy={busy}
+                  onSave={saveShelf}
+                  onExit={finishEditing}
+                />
+                {items.length > 0 && (
+                  <Text variant="caption" muted>
+                    Use the arrows or enter a position. Item order saves as you make changes.
+                  </Text>
+                )}
+              </>
             )}
             {items.length ? (
               <div className="grid visual-grid">
@@ -123,8 +169,8 @@ export function ShelfPage() {
                       {ownsItem && editing && (
                         <ItemOrderControls
                           name={item.name}
-                          first={index === 0}
-                          last={index === items.length - 1}
+                          position={index + 1}
+                          total={items.length}
                           busy={busy}
                           onMove={(direction) => void move(item.id, direction)}
                         />
@@ -163,5 +209,80 @@ export function ShelfPage() {
         )
       }
     </LoadBoundary>
+  )
+}
+
+function shelfSettings(shelf: Shelf) {
+  return { title: shelf.title, description: shelf.description, coverUrl: shelf.customCoverUrl ?? '' }
+}
+
+function ShelfSettingsForm({ id, shelf, busy, onSave, onExit }: {
+  id: string
+  shelf: Shelf
+  busy: boolean
+  onSave: (input: UpdateShelfInput) => Promise<Shelf>
+  onExit: () => void
+}) {
+  const [saved, setSaved] = useState(() => shelfSettings(shelf))
+  const [draft, setDraft] = useState(saved)
+  const [status, setStatus] = useState<ImageStatus>({ busy: false, error: '' })
+  const [error, setError] = useState('')
+  const changed = draft.title !== saved.title || draft.description !== saved.description || draft.coverUrl !== saved.coverUrl
+
+  function change(field: keyof typeof draft, value: string) {
+    setDraft((previous) => ({ ...previous, [field]: value }))
+    setError('')
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const submitter = (event.nativeEvent as SubmitEvent).submitter
+    const done = submitter?.getAttribute('value') === 'done'
+    if (busy || status.busy) return
+    if (!changed && !status.error) {
+      if (done) onExit()
+      return
+    }
+    const validation = !draft.title.trim()
+      ? 'Enter a shelf name.'
+      : status.error || validateImage(draft.coverUrl, false)
+    setError(validation)
+    if (validation) return
+    try {
+      const updated = shelfSettings(await onSave(draft))
+      setSaved(updated)
+      setDraft(updated)
+      if (done) onExit()
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not save the shelf.')
+    }
+  }
+
+  return (
+    <form id={id} aria-label="Shelf settings" className="panel form shelf-settings" onSubmit={submit} noValidate>
+      <div className="form-grid">
+        <div className="stack-small">
+          <Input label="Shelf name" required maxLength={80} value={draft.title}
+            onChange={(event) => change('title', event.target.value)} disabled={busy} />
+          <Textarea label="Shelf description" maxLength={500} value={draft.description}
+            onChange={(event) => change('description', event.target.value)} disabled={busy} rows={2} />
+        </div>
+        <ImagePicker
+          key={saved.coverUrl}
+          label="Shelf image (optional)"
+          value={draft.coverUrl}
+          onChange={(value) => change('coverUrl', value)}
+          onStatusChange={setStatus}
+          disabled={busy}
+        />
+      </div>
+      {error && <StatusMessage tone="error">{error}</StatusMessage>}
+      <div className="row">
+        <Button type="submit" variant="secondary" disabled={busy || status.busy || !changed}>
+          Save shelf changes
+        </Button>
+        <Button variant="ghost" onClick={onExit} disabled={busy}>Cancel</Button>
+      </div>
+    </form>
   )
 }

@@ -3,6 +3,7 @@ import test from 'node:test'
 import { webcrypto } from 'node:crypto'
 import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
+import { flushSync } from 'react-dom'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../src/services/catalog'
 import { InMemoryMockApi } from '../src/services/mock/mockApi'
 import type { SearchQuery } from '../src/services/types'
@@ -233,11 +234,18 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.equal(document.activeElement, createShelf)
         await click(createShelf)
         await fill('Shelf name *', 'Created from profile')
+        await act(async () => {
+          const file = new dom.window.File([Buffer.from(sampleImageBase64, 'base64')], 'cover.png', { type: 'image/png' })
+          await user.upload(canvas.getByLabelText('Choose image file'), file)
+          await new Promise((resolve) => setTimeout(resolve, 30))
+        })
+        assert.match(canvas.getByAltText('Item image preview').getAttribute('src')!, /^data:image\/png;base64,/)
         await submit('Create')
         assert.ok(canvas.getByRole('heading', { name: 'Created from profile' }))
         assert.ok(canvas.getByRole('link', { name: '+ Add item' }))
         await link('Viktor Shchur')
-        assert.ok(canvas.getByRole('link', { name: /Created from profile/ }))
+        const createdShelf = canvas.getByRole('link', { name: /Created from profile/ })
+        assert.match(createdShelf.querySelector('img')!.getAttribute('src')!, /^data:image\/png;base64,/)
       },
     )
     await t.test(
@@ -514,7 +522,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       },
     )
     await t.test(
-      'editing saves details, uploads work without a URL, and arrows reorder the shelf',
+      'item editing, shelf settings, and both ordering controls save their changes',
       async () => {
         await link(/UX test item — Fountain pens/)
         await link('Edit item')
@@ -543,7 +551,28 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submit('Save item')
         assert.ok(canvas.getByRole('link', { name: /Uploaded item —/ }))
         assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
-        await submit('Edit shelf')
+        const editShelf = canvas.getByRole('button', { name: 'Edit shelf' })
+        // Match the browser committing React's update before the click's default action.
+        document.addEventListener('click', () => flushSync(() => {}), { once: true })
+        await act(async () => editShelf.click())
+        assert.ok(canvas.getByRole('heading', { name: 'UX test shelf', level: 1 }))
+        const settings = within(canvas.getByRole('form', { name: 'Shelf settings' }))
+        assert.equal((settings.getByLabelText('Shelf name') as HTMLInputElement).value, 'UX test shelf')
+        assert.ok(settings.getByLabelText('Shelf description'))
+        assert.ok(settings.getByRole('group', { name: 'Shelf image (optional)' }))
+        assert.equal(canvas.getAllByRole('spinbutton', { name: /^Position of / }).length, 2)
+        await fill('Shelf name', 'Renamed UX test shelf')
+        await fill('Shelf description', 'Saved shelf description.')
+        await submit('Image URL')
+        await fill('Image URL', '/images/forest.svg')
+        await submit('Save shelf changes')
+        assert.ok(canvas.getByRole('heading', { name: 'Renamed UX test shelf', level: 1 }))
+        assert.ok(canvas.getByText('Saved shelf description.', { selector: '.shelf-heading p' }))
+        assert.equal(document.querySelector('.shelf-cover')?.getAttribute('src'), '/images/forest.svg')
+        assert.deepEqual(
+          canvas.getAllByRole('spinbutton', { name: /^Position of / }).map((input) => (input as HTMLInputElement).value),
+          ['1', '2'],
+        )
         await submit('Move Uploaded item left')
         const movedToast = canvas.getByRole('status')
         assert.ok(movedToast.classList.contains('toast-success'))
@@ -570,9 +599,23 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           ).disabled,
           true,
         )
-        await submit('Move Uploaded item left')
+        await fill('Position of Uploaded item', '0')
+        await act(async () => user.keyboard('{Enter}'))
+        assert.equal((canvas.getByRole('spinbutton', { name: 'Position of Uploaded item' }) as HTMLInputElement).value, '2')
+        await fill('Position of Uploaded item', '1')
+        await act(async () => user.keyboard('{Enter}'))
+        assert.ok(canvas.getByText('Item moved to position 1.'))
+        await fill('Shelf description', 'Saved by Done editing.')
         await submit('Done editing')
+        assert.equal((await service.getShelf(newShelfId))?.description, 'Saved by Done editing.')
+        assert.equal(canvas.queryByRole('spinbutton', { name: /^Position of / }), null)
+        assert.equal(canvas.queryByRole('group', { name: 'Shelf image (optional)' }), null)
         assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
+        await submit('Edit shelf')
+        await fill('Shelf name', 'Discard this title')
+        await click(within(canvas.getByRole('form', { name: 'Shelf settings' })).getByRole('button', { name: 'Cancel' }))
+        assert.ok(canvas.getByRole('heading', { name: 'Renamed UX test shelf', level: 1 }))
+        assert.equal(canvas.queryByRole('form', { name: 'Shelf settings' }), null)
         assert.match(
           document
             .querySelector('.visual-grid .visual-card')!
@@ -585,7 +628,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         const breadcrumb = within(
           canvas.getByRole('navigation', { name: 'Breadcrumb' }),
         )
-        await click(breadcrumb.getByRole('link', { name: 'UX test shelf' }))
+        await click(breadcrumb.getByRole('link', { name: 'Renamed UX test shelf' }))
         assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
         assert.match(
           document
@@ -694,7 +737,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.equal(document.activeElement, followersTrigger)
         assert.ok(canvas.getByRole('button', { name: /^Items ·/, pressed: true }))
         await submit(/^Shelves ·/)
-        await link('UX test shelf Items: 2')
+        await link('Renamed UX test shelf Items: 2')
       },
     )
     await t.test(
@@ -845,6 +888,10 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submit(/^Shelves ·/)
         await link('Jazz after midnight Items: 1')
         assert.equal(canvas.queryByRole('button', { name: 'Edit shelf' }), null)
+        assert.equal(canvas.queryByRole('form', { name: 'Shelf settings' }), null)
+        assert.equal(document.querySelector('.shelf-cover')?.getAttribute('src'), '/images/vinyl.svg')
+        assert.equal(canvas.queryByRole('spinbutton', { name: /^Position of / }), null)
+        assert.equal(canvas.queryByRole('group', { name: 'Shelf image (optional)' }), null)
         assert.equal(canvas.queryByRole('button', { name: /Delete John Coltrane/ }), null)
         assert.equal(canvas.queryByRole('link', { name: '+ Add item' }), null)
         const shelfBreadcrumb = within(

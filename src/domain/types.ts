@@ -13,6 +13,7 @@ export interface Shelf {
   title: string
   description: string
   coverUrl: string
+  customCoverUrl?: string
 }
 export interface Item {
   id: string

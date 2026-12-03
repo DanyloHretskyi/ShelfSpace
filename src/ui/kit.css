@@ -373,9 +373,11 @@ a.card:hover {
   margin-top: var(--space-2);
 }
 .item-order-controls {
-  display: flex;
+  display: grid;
+  grid-template-columns: 2.75rem minmax(1.75rem, 2.5rem) 2.75rem;
   gap: var(--space-1);
-  justify-content: space-between;
+  align-items: center;
+  justify-content: center;
 }
 .result-group-toggle {
   width: 100%;
@@ -384,8 +386,17 @@ a.card:hover {
   font: var(--type-h2);
 }
 .item-order-controls .button {
-  min-width: 44px;
   padding: var(--space-2);
+}
+.item-order-controls .control {
+  min-width: 0;
+  padding-inline: var(--space-1);
+  text-align: center;
+  appearance: textfield;
+}
+.item-order-controls .control::-webkit-inner-spin-button,
+.item-order-controls .control::-webkit-outer-spin-button {
+  appearance: none;
 }
 .button.item-delete,
 .button.item-delete:hover:not(:disabled) {

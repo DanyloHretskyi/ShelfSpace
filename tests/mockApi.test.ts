@@ -93,6 +93,68 @@ test('local registrations retain only a salted password verifier and reset remov
   await assert.rejects(next.login(email, password), /Check your email and password/)
   await repository.read(({ accounts }) => assert.equal(accounts.size, 0))
 })
+
+test('custom shelf covers survive service recreation, appear in search, and can only be edited by the owner', async () => {
+  const repository = new MemoryMockRepository()
+  const session = memorySession()
+  const owner = new MockShelfSpaceApi(repository, session, new StoredImages())
+  await owner.login(DEMO_EMAIL, DEMO_PASSWORD)
+  const coverUrl = 'data:image/png;base64,AQID'
+  const shelf = await owner.createShelf({ title: 'Cover test shelf', description: '', coverUrl })
+  assert.match(shelf.coverUrl, /^blob:/)
+  await repository.read(({ state }) => {
+    const stored = state.shelves.find(({ id }) => id === shelf.id)!
+    assert.ok(typeof stored.customCover === 'object' && stored.customCover.blob instanceof Blob)
+    assert.equal(stored.coverUrl, '/images/books.svg')
+  })
+
+  const viewer = new MockShelfSpaceApi(repository, memorySession(), new StoredImages())
+  await viewer.register('Cover viewer', 'cover-viewer@example.test', 'cover-test-password')
+  const restored = (await viewer.getShelf(shelf.id))!.coverUrl
+  assert.deepEqual(new Uint8Array(await (await fetch(restored)).arrayBuffer()), new Uint8Array([1, 2, 3]))
+  assert.equal((await viewer.getShelves('olena')).find(({ id }) => id === shelf.id)?.coverUrl, restored)
+  assert.equal((await viewer.search({ keyword: 'Cover test shelf' })).shelves[0].coverUrl, restored)
+  await assert.rejects(viewer.updateShelfCover(shelf.id, '/images/record.svg'), /own shelves/)
+  await assert.rejects(viewer.updateShelf(shelf.id, { title: 'Not mine' }), /own shelves/)
+  await assert.rejects(owner.updateShelf(shelf.id, { title: ' stories on paper ', description: 'Discard' }), /already have/)
+  assert.equal((await viewer.getShelf(shelf.id))?.description, '')
+
+  const replacement = 'https://example.test/cover.jpg'
+  await owner.updateShelf(shelf.id, {
+    title: ' Renamed cover test shelf ', description: ' Updated notes. ', coverUrl: replacement,
+  })
+  const updated = (await viewer.getShelf(shelf.id))!
+  assert.equal(updated.title, 'Renamed cover test shelf')
+  assert.equal(updated.description, 'Updated notes.')
+  assert.equal(updated.coverUrl, replacement)
+  await assert.rejects(fetch(shelf.coverUrl))
+  await owner.updateShelfCover(shelf.id, '')
+  assert.equal((await viewer.getShelf(shelf.id))?.coverUrl, '/images/books.svg')
+  await owner.updateShelfCover('vinyl', replacement)
+  assert.equal((await owner.updateShelfCover('vinyl', '')).coverUrl, '/images/vinyl.svg')
+  await viewer.resetDemoData()
+})
+
+test('numeric moves shift intervening items and reject invalid or unauthorized positions', async () => {
+  const repository = new MemoryMockRepository()
+  const owner = new MockShelfSpaceApi(repository)
+  await owner.login(DEMO_EMAIL, DEMO_PASSWORD)
+  const shelf = await owner.createShelf({ title: 'Numeric order', description: '' })
+  const items = []
+  for (const name of ['A', 'B', 'C', 'D', 'E']) items.push(await owner.createItem({ ...payload, shelfId: shelf.id, name }))
+  await owner.moveItem(items[4].id, 2)
+  const viewer = new MockShelfSpaceApi(repository)
+  const order = async () => (await viewer.getItems(shelf.id)).map(({ name, order }) => [name, order + 1])
+  const shifted = [['A', 1], ['E', 2], ['B', 3], ['C', 4], ['D', 5]]
+  assert.deepEqual(await order(), shifted)
+  for (const invalid of [0, -1, 6, 2.5, Number.NaN])
+    await assert.rejects(owner.moveItem(items[4].id, invalid), /position from 1 to 5/)
+  await viewer.register('Order viewer', 'order-viewer@example.test', 'order-test-password')
+  await assert.rejects(viewer.moveItem(items[4].id, 4), /own items/)
+  assert.deepEqual(await order(), shifted)
+  await owner.moveItem(items[4].id, 5)
+  assert.deepEqual(await order(), [['A', 1], ['B', 2], ['C', 3], ['D', 4], ['E', 5]])
+})
 test('wrong credentials leave the session unauthenticated; login and logout work', async () => {
   const api = new InMemoryMockApi()
   await assert.rejects(api.login(DEMO_EMAIL, 'wrong'), {

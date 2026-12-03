@@ -28,8 +28,13 @@ export class StoredImages {
 
   prune(state: MockState) {
     const live = new Set<string>()
-    for (const image of [...state.items.map((item) => item.imageUrl), ...state.users.map((user) => user.avatarUrl)]) {
-      if (typeof image !== 'string') live.add(image.id)
+    const images = [
+      ...state.items.map((item) => item.imageUrl),
+      ...state.users.map((user) => user.avatarUrl),
+      ...state.shelves.map((shelf) => shelf.customCover),
+    ]
+    for (const image of images) {
+      if (image && typeof image !== 'string') live.add(image.id)
     }
     for (const [id, { url }] of this.urls) {
       if (live.has(id)) continue

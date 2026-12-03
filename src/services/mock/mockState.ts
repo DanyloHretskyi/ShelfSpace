@@ -5,6 +5,7 @@ import { seedComments, seedFollows, seedItems, seedShelves, seedUsers } from './
 export type StoredImage = string | { id: string; blob: Blob }
 export type StoredUser = Omit<User, 'avatarUrl' | 'followerCount'> & { avatarUrl: StoredImage }
 export type StoredItem = Omit<Item, 'imageUrl'> & { imageUrl: StoredImage }
+export type StoredShelf = Omit<Shelf, 'customCoverUrl'> & { customCover?: StoredImage }
 
 export interface PasswordVerifier {
   salt: Uint8Array<ArrayBuffer>
@@ -13,7 +14,7 @@ export interface PasswordVerifier {
 
 export interface MockState {
   users: StoredUser[]
-  shelves: Shelf[]
+  shelves: StoredShelf[]
   items: StoredItem[]
   comments: Comment[]
   categories: string[]

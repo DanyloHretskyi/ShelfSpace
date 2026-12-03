@@ -7,8 +7,8 @@ const meta = {
   tags: ['autodocs'],
   args: {
     name: 'The Hobbit',
-    first: false,
-    last: false,
+    position: 2,
+    total: 3,
     onMove: fn(),
   },
 } satisfies Meta<typeof ItemOrderControls>
@@ -20,14 +20,35 @@ export const Default: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Move The Hobbit left' }),
     )
-    await expect(args.onMove).toHaveBeenCalledWith('left')
+    await expect(args.onMove).toHaveBeenCalledWith('up')
     await userEvent.click(
       canvas.getByRole('button', { name: 'Move The Hobbit right' }),
     )
-    await expect(args.onMove).toHaveBeenCalledWith('right')
+    await expect(args.onMove).toHaveBeenCalledWith('down')
   },
 }
-export const FirstItem: Story = { args: { first: true } }
-export const LastItem: Story = { args: { last: true } }
-export const OnlyItem: Story = { args: { first: true, last: true } }
+export const DirectEntry: Story = {
+  args: { position: 5, total: 5, onMove: fn() },
+  play: async ({ canvasElement, args }) => {
+    const input = within(canvasElement).getByRole('spinbutton', { name: 'Position of The Hobbit' })
+    await userEvent.clear(input)
+    await userEvent.type(input, '0{Enter}')
+    await expect(input).toHaveValue(5)
+    await expect(args.onMove).not.toHaveBeenCalled()
+    await userEvent.clear(input)
+    await userEvent.type(input, '2{Enter}')
+    await expect(args.onMove).toHaveBeenCalledTimes(1)
+    await expect(args.onMove).toHaveBeenCalledWith(2)
+    await userEvent.tab()
+    await expect(args.onMove).toHaveBeenCalledTimes(1)
+    await userEvent.clear(input)
+    await userEvent.type(input, '3')
+    await userEvent.tab()
+    await expect(args.onMove).toHaveBeenCalledTimes(2)
+    await expect(args.onMove).toHaveBeenLastCalledWith(3)
+  },
+}
+export const FirstItem: Story = { args: { position: 1 } }
+export const LastItem: Story = { args: { position: 3 } }
+export const OnlyItem: Story = { args: { position: 1, total: 1 } }
 export const Loading: Story = { args: { busy: true } }
