@@ -29,3 +29,8 @@ export const Default: Story = { name: 'Multiple items' }
 export const Empty: Story = { args: { itemCount: 0, visual: true } }
 export const SingleItem: Story = { args: { itemCount: 1, visual: true } }
 export const VisualGrid: Story = { args: { visual: true } }
+export const Narrow: Story = {
+  args: { visual: true, shelf: { ...storyShelf, title: 'Stories worth keeping' } },
+  parameters: { viewport: { defaultViewport: 'mobile1' } },
+  decorators: [(Story) => <div style={{ maxWidth: 120 }}><Story /></div>],
+}

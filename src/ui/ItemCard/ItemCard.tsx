@@ -1,10 +1,11 @@
 import type { Item } from '../../domain/types'
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, ButtonLink } from '../Button/Button'
+import { Button } from '../Button/Button'
 import { Icon } from '../Icon/Icon'
 import { Text } from '../Text/Text'
 import { Tag } from '../Tag/Tag'
+import { ItemOwnerActions } from './ItemOwnerActions'
 
 export interface ItemCardActions {
   editTo: string
@@ -107,28 +108,7 @@ export function ItemCard({
         role="group"
         aria-label={`Actions for ${item.name}`}
       >
-        {actions && (
-          <>
-            <ButtonLink
-              variant="secondary"
-              to={actions.editTo}
-              aria-label={`Edit ${item.name}`}
-              title="Edit item"
-            >
-              <Icon name="edit" />
-            </ButtonLink>
-            <Button
-              variant="secondary"
-              className="item-delete"
-              disabled={actions.deleteDisabled}
-              aria-label={`Delete ${item.name}`}
-              title="Delete item"
-              onClick={actions.onDelete}
-            >
-              <Icon name="trash" />
-            </Button>
-          </>
-        )}
+        {actions && <ItemOwnerActions itemName={item.name} actions={actions} />}
         {bookmark && (
           <Button
             variant="secondary"

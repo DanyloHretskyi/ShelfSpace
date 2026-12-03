@@ -612,6 +612,38 @@ p {
     font: var(--type-body);
   }
 }
+@media (max-width: 480px) {
+  .profile-page .profile-collection-tabs {
+    inline-size: 100%;
+    max-inline-size: 22rem;
+  }
+  .profile-page .profile-collection-tabs > .button {
+    min-inline-size: 0;
+    padding-inline: var(--space-1);
+  }
+  .profile-section-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .profile-section-header > .inline-create,
+  .profile-section-header > .button {
+    grid-column: 1 / -1;
+  }
+  .profile-section-header > .inline-create {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .profile-section-header > .inline-create > .button,
+  .profile-section-header > .button {
+    justify-self: stretch;
+    margin-inline-start: 0;
+  }
+}
+@media (max-width: 400px) {
+  .visual-grid.item-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,5 +1,6 @@
 const icons = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  more: <path d="M5 12h.2m6.8 0h.2m6.8 0h.2" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   sort: <path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4" />,
   bookmark: <path d="M6 3h12v18l-6-4-6 4V3Z" />,

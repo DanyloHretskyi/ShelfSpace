@@ -146,7 +146,7 @@ export function ShelfPage() {
               </>
             )}
             {items.length ? (
-              <div className="grid visual-grid">
+              <div className="grid visual-grid item-grid">
                 {items.map((item, index) => {
                   const ownsItem =
                     shelf.ownerId === user?.id && item.ownerId === user?.id
