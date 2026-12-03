@@ -356,6 +356,9 @@ p {
 .profile-section-header {
   row-gap: var(--space-2);
 }
+.profile-section-header > h2 {
+  flex-grow: 1;
+}
 .profile-section-header > .inline-create {
   display: contents;
 }
@@ -384,12 +387,21 @@ p {
 }
 .filters {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr auto;
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.25fr) auto;
+  gap: var(--space-4);
+  align-items: end;
 }
-.filters > .button {
-  margin-top: var(--space-8);
+.filters .sort-select .field {
+  flex-direction: column;
+  align-items: stretch;
+}
+.filters .sort-select .field-label {
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+.filters .sort-select .control {
+  inline-size: 100%;
 }
 .item-detail {
   display: grid;
@@ -552,8 +564,13 @@ p {
     flex-direction: column;
     align-items: flex-start;
   }
-  .filters > .button {
-    margin-top: 0;
+  .filters {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  .filters > .field:first-child {
+    grid-column: 1 / -1;
   }
   .auth-layout {
     margin-inline: var(--space-2);
@@ -565,8 +582,7 @@ p {
     gap: var(--space-5);
   }
   .form-grid,
-  .item-detail,
-  .filters {
+  .item-detail {
     grid-template-columns: 1fr;
   }
   .item-form {

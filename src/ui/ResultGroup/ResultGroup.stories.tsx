@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { expect, userEvent, within } from '@storybook/test'
 import { ResultGroup } from './ResultGroup'
+import { SortSelect } from '../SortSelect/SortSelect'
 import { Text } from '../Text/Text'
 
 const meta = {
@@ -48,4 +49,18 @@ export const KeyboardToggle: Story = {
 }
 export const Empty: Story = {
   args: { count: 0, children: <Text muted>No items match this search.</Text> },
+}
+
+export const WithSort: Story = {
+  args: { action: (
+    <SortSelect subject="items" orders={['newest', 'oldest', 'name-asc', 'name-desc']} value="newest" onChange={() => {}} />
+  ) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const toggle = canvas.getByRole('button', { name: 'Items (9)' })
+    const sort = canvas.getByRole('combobox', { name: 'Sort items' })
+    await userEvent.click(toggle)
+    await expect(sort).toBeVisible()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  },
 }

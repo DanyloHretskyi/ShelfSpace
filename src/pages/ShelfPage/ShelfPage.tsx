@@ -36,11 +36,12 @@ export function ShelfPage() {
   const editing = editingShelfId === shelfId
   const state = useLoad(`shelf-${shelfId}`, async () => {
     const shelf = await api.getShelf(shelfId)
-    return {
-      shelf,
-      items: shelf ? await api.getItems(shelfId) : [],
-      owner: shelf ? await api.getUser(shelf.ownerId) : undefined,
-    }
+    const items = shelf ? await api.getItems(shelfId) : []
+    const [owner, counts] = await Promise.all([
+      shelf && api.getUser(shelf.ownerId),
+      items.length ? api.getItemCounts(items.map(({ id }) => id)) : undefined,
+    ])
+    return { shelf, items, owner, counts }
   })
   async function move(itemId: string, move: ItemMove) {
     if (!editing || busy) return
@@ -78,7 +79,7 @@ export function ShelfPage() {
   }
   return (
     <LoadBoundary state={state}>
-      {({ shelf, items, owner }) =>
+      {({ shelf, items, owner, counts }) =>
         !shelf ? (
           <NotFound title="Shelf not found" />
         ) : (
@@ -156,6 +157,7 @@ export function ShelfPage() {
                         item={item}
                         ownerName={owner?.name ?? 'Collector'}
                         visual
+                        counts={counts?.[item.id]}
                         actions={
                           ownsItem
                             ? {

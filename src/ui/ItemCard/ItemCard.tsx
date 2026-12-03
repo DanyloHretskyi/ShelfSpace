@@ -31,6 +31,7 @@ export function ItemCard({
   bookmark,
 }: ItemCardProps) {
   const countsId = useId()
+  const showSaved = saved && !bookmark
   const owner = (
     <Text variant="caption" muted>
       {ownerName}
@@ -68,8 +69,7 @@ export function ItemCard({
         alt={item.name}
         loading="lazy"
       />
-      {visual && countDisplay}
-      {visual && saved && !bookmark && (
+      {visual && showSaved && (
         <span className="visual-card-bookmark">
           <Icon name="bookmark" filled />
         </span>
@@ -78,7 +78,7 @@ export function ItemCard({
         {!visual && (
           <div className="card-bottom">
             <Tag>{item.category}</Tag>
-            {saved && !bookmark && (
+            {showSaved && (
               <span className="card-saved">
                 <Icon name="bookmark" filled />
                 <Text variant="caption">Saved</Text>
@@ -87,9 +87,9 @@ export function ItemCard({
           </div>
         )}
         <Text variant="h3">{item.name}</Text>
-        {counts && !visual ? (
+        {counts ? (
           <div className="item-card-footer">
-            {owner}
+            {(!visual || saved) && owner}
             {countDisplay}
           </div>
         ) : (!visual || saved) && owner}

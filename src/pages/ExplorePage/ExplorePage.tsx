@@ -15,7 +15,10 @@ import {
   ConfirmationDialog,
   Text,
   ResultGroup,
+  SortSelect,
 } from '../../ui'
+import type { SortOrder } from '../../ui/SortSelect/SortSelect'
+import { itemOrders, sortCollectors, sortItems, sortShelves } from '../contentSort'
 import { ItemsGrid, LoadBoundary, PageHeading, ShelvesGrid } from '../shared'
 
 const RESULT_BATCH_SIZE = 8
@@ -29,6 +32,7 @@ export function ExplorePage() {
   const [keyword, setKeyword] = useState(params.get('keyword') ?? '')
   const [category, setCategory] = useState(appliedCategory)
   const [tag, setTag] = useState(params.get('tag') ?? '')
+  const [sortOrder, setSortOrder] = useState<SortOrder>(itemOrders[0])
   const [bookmarks, setBookmarks] = useState<
     Record<string, { saved?: boolean; busy: boolean }>
   >({})
@@ -111,6 +115,7 @@ export function ExplorePage() {
           value={tag}
           onChange={(e) => setTag(e.target.value)}
         />
+        <SortSelect subject="search results" orders={itemOrders} value={sortOrder} onChange={setSortOrder} />
         <Button type="submit">Search</Button>
       </form>
       <section className="section">
@@ -138,7 +143,7 @@ export function ExplorePage() {
               <div className="stack">
                 <SearchResultGroup
                   title="Items"
-                  results={items}
+                  results={sortItems(items, sortOrder)}
                   emptyMessage="No items match this search."
                 >
                   {(visibleItems) => (
@@ -159,7 +164,7 @@ export function ExplorePage() {
                 </SearchResultGroup>
                 <SearchResultGroup
                   title="Shelves"
-                  results={shelves}
+                  results={sortShelves(shelves, allItems, sortOrder)}
                   emptyMessage="No shelves match this search."
                 >
                   {(visibleShelves) => (
@@ -168,7 +173,7 @@ export function ExplorePage() {
                 </SearchResultGroup>
                 <SearchResultGroup
                   title="Collectors"
-                  results={users}
+                  results={sortCollectors(users, sortOrder)}
                   emptyMessage="No collectors match this search."
                 >
                   {(visibleUsers) => (
