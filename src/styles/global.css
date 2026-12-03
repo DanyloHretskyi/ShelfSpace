@@ -16,9 +16,22 @@ body {
 }
 :root {
   color-scheme: dark;
+  scrollbar-color: var(--gold-600) var(--color-surface);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+@supports not (scrollbar-color: auto) {
+  @media (forced-colors: none) {
+    ::-webkit-scrollbar {
+      background-color: var(--color-surface);
+    }
+    ::-webkit-scrollbar-thumb {
+      background-color: var(--gold-600);
+      border: 2px solid var(--color-surface);
+      border-radius: 999px;
+    }
+  }
 }
 :root:has(.app-header) {
   scroll-padding-block-start: calc(var(--app-header-height, 0px) + var(--space-2));
