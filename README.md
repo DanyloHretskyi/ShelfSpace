@@ -79,13 +79,14 @@ The database stores the current ShelfSpace domain state, including data such as:
 - users and profiles
 - shelves
 - items
-- categories
 - saved items
 - followers and following
 - social interactions
 - uploaded shelf covers
 - uploaded item images
 - uploaded profile avatars
+
+Item categories come from a fixed catalog shared by the item forms and Search. Tags are optional and describe specific details. Existing custom categories without a match become tags on items in Other.
 
 Uploaded local images are stored as binary Blobs rather than Base64 strings.
 

@@ -79,6 +79,10 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       await user.selectOptions(canvas.getByLabelText(label), value)
     })
   }
+  const selectCategory = async (label: string, value: string) => {
+    await click(canvas.getByRole('combobox', { name: label }))
+    await click(within(canvas.getByRole('listbox', { name: label })).getByRole('option', { name: value }))
+  }
   const submit = async (name: string | RegExp) =>
     click(canvas.getByRole('button', { name }))
   const link = async (name: string | RegExp) =>
@@ -271,10 +275,12 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         )
         assert.equal(canvas.queryByLabelText('Position'), null)
         await fill('Name *', 'Canceled profile draft')
-        await submit('+ Add custom category')
-        assert.ok(canvas.getByRole('group', { name: 'Add custom category' }))
+        assert.equal(canvas.queryByRole('button', { name: '+ Add custom category' }), null)
+        const category = canvas.getByRole('combobox', { name: 'Category *' })
+        await click(category)
+        assert.ok(canvas.getByRole('listbox', { name: 'Category *' }))
         await act(async () => user.keyboard('{Escape}'))
-        assert.equal(canvas.queryByRole('group', { name: 'Add custom category' }), null)
+        assert.equal(canvas.queryByRole('listbox', { name: 'Category *' }), null)
         assert.equal(dom.window.location.pathname, '/profile/items/add')
         assert.equal(
           (canvas.getByLabelText('Name *') as HTMLInputElement).value,
@@ -296,7 +302,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submit('Image URL')
         await fill('Image URL', '/images/books.svg')
         await fill('Name *', 'Quick profile item')
-        await select('Category *', 'Books & Comics')
+        await selectCategory('Category *', 'Books & Comics')
         await submit('Save item')
         assert.equal(dom.window.location.pathname, '/profile/items/add')
         assert.equal(
@@ -383,7 +389,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submit('Image URL')
         await fill('Image URL', '/images/books.svg')
         await fill('Name *', 'Shelf actions item')
-        await select('Category *', 'Books & Comics')
+        await selectCategory('Category *', 'Books & Comics')
         await submit('Save item')
         const actions = within(
           canvas.getByRole('group', { name: 'Actions for Shelf actions item' }),
@@ -412,7 +418,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await fill('Image URL', '/images/books.svg')
         await fill('Name *', 'Profile actions item')
         await select('Shelf *', 'books')
-        await select('Category *', 'Books & Comics')
+        await selectCategory('Category *', 'Books & Comics')
         await submit('Save item')
         await submit('Delete Profile actions item')
         await click(within(canvas.getByRole('dialog')).getByRole('button', { name: 'Delete item' }))
@@ -482,7 +488,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
     )
     let newShelfId = ''
     await t.test(
-      'inline shelf and category creation selects each new entry and saves via URL only',
+      'inline shelf creation and keyboard category selection save an item with optional tags omitted',
       async () => {
         await link('+ Add item')
         await submit('Image URL')
@@ -502,12 +508,16 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           shelfSelect.selectedOptions[0].textContent,
           'UX test shelf',
         )
-        await submit('+ Add custom category')
-        await fill('Category name *', 'Fountain pens')
-        await submit('Create')
+        const category = canvas.getByRole('combobox', { name: 'Category *' })
+        await act(async () => user.type(category, 'cards'))
+        const matches = within(canvas.getByRole('listbox', { name: 'Category *' }))
+        assert.equal(matches.getAllByRole('option').length, 1)
+        assert.ok(matches.getByRole('option', { name: 'Trading Cards' }))
+        await act(async () => user.keyboard('{Enter}'))
+        assert.equal(dom.window.location.pathname, '/shelves/books/add')
         assert.equal(
-          (canvas.getByLabelText('Category *') as HTMLSelectElement).value,
-          'Fountain pens',
+          (category as HTMLInputElement).value,
+          'Trading Cards',
         )
         await submit('Save item')
         assert.equal(dom.window.location.pathname, `/shelves/${newShelfId}`)
@@ -517,23 +527,27 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           within(toast).getByText('Item “UX test item” added to the shelf.'),
         )
         assert.ok(
-          canvas.getByRole('link', { name: /UX test item — Fountain pens/ }),
+          canvas.getByRole('link', { name: /UX test item — Trading Cards/ }),
         )
       },
     )
     await t.test(
       'item editing, shelf settings, and both ordering controls save their changes',
       async () => {
-        await link(/UX test item — Fountain pens/)
+        await link(/UX test item — Trading Cards/)
         await link('Edit item')
+        assert.equal(canvas.queryByRole('button', { name: '+ Add custom category' }), null)
+        assert.equal((canvas.getByRole('combobox', { name: 'Category *' }) as HTMLInputElement).value, 'Trading Cards')
+        await selectCategory('Category *', 'Cameras')
         await fill('Description (optional)', 'Updated shelf notes.')
         await submit('Save changes')
+        assert.ok(canvas.getByRole('link', { name: /UX test item — Cameras/ }))
         const toast = canvas.getByRole('status')
         assert.ok(toast.classList.contains('toast-success'))
         assert.ok(within(toast).getByText('Item “UX test item” updated.'))
         await link('+ Add item')
         await fill('Name *', 'Uploaded item')
-        await select('Category *', 'Books & Comics')
+        await selectCategory('Category *', 'Books & Comics')
         const file = new dom.window.File(
           [Buffer.from(sampleImageBase64, 'base64')],
           'photo.png',
@@ -1111,7 +1125,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       assert.equal(requests.mock.callCount(), requestsBeforeReveal)
       assert.equal(dom.window.location.href, searchUrl)
 
-      await select('Category', 'Books & Comics')
+      await selectCategory('Category', 'Books & Comics')
       await submit('Search')
       const eightItems = group('Items', 8).results
       assert.equal(eightItems.getAllByRole('link').length, 8)
@@ -1122,6 +1136,11 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       const fiveItems = group('Items', 5).results
       assert.equal(fiveItems.getAllByRole('link').length, 5)
       assert.equal(fiveItems.queryByRole('button', moreButton), null)
+
+      await selectCategory('Category', 'All categories')
+      await fill('Tag', 'batch')
+      await submit('Search')
+      assert.equal(group('Items', 20).results.getAllByRole('link').length, 8)
     })
     await t.test('reset requires confirmation, restores the demo, and signs out', async () => {
       const active = await service.getSession()

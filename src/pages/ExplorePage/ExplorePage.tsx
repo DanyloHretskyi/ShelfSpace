@@ -5,13 +5,14 @@ import { useApi, useSession, useToast } from '../../app/providers/contexts'
 import { useFollowCollector } from '../../app/useFollowCollector'
 import { useLoad } from '../../app/useLoad'
 import type { Item } from '../../domain/types'
+import { resolveCategory } from '../../domain/categories'
 import {
   Button,
+  CategorySelect,
   EmptyState,
   Input,
   CollectorCard,
   ConfirmationDialog,
-  Select,
   Text,
   ResultGroup,
 } from '../../ui'
@@ -24,18 +25,18 @@ export function ExplorePage() {
   const { user } = useSession()
   const showToast = useToast()
   const [params, setParams] = useSearchParams()
+  const appliedCategory = resolveCategory(params.get('category') ?? '') ?? ''
   const [keyword, setKeyword] = useState(params.get('keyword') ?? '')
-  const [category, setCategory] = useState(params.get('category') ?? '')
+  const [category, setCategory] = useState(appliedCategory)
   const [tag, setTag] = useState(params.get('tag') ?? '')
   const [bookmarks, setBookmarks] = useState<
     Record<string, { saved?: boolean; busy: boolean }>
   >({})
-  const categories = useLoad('categories', () => api.getCategories())
   const state = useLoad(`explore-${user?.id}-${params}`, async () => {
     const [results, allItems, following] = await Promise.all([
       api.search({
         keyword: params.get('keyword') ?? '',
-        category: params.get('category') ?? '',
+        category: appliedCategory,
         tag: params.get('tag') ?? '',
       }),
       api.getItems(),
@@ -99,16 +100,11 @@ export function ExplorePage() {
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
         />
-        <Select
+        <CategorySelect
           label="Category"
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option value="">All categories</option>
-          {(categories.data ?? []).map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </Select>
+          onChange={setCategory}
+        />
         <Input
           label="Tag"
           placeholder="For example, jazz"

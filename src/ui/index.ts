@@ -1,5 +1,6 @@
 export { Button, ButtonLink } from './Button/Button'
 export { Input, Textarea, Select, Field } from './Input/Input'
+export { CategorySelect } from './CategorySelect/CategorySelect'
 export { Text } from './Text/Text'
 export { Avatar } from './Avatar/Avatar'
 export { ProfilePreview } from './ProfilePreview/ProfilePreview'

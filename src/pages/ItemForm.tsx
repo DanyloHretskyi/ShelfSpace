@@ -7,8 +7,8 @@ import { useApi, useToast } from '../app/providers/contexts'
 import { useCancelOnEscape } from '../app/useCancelOnEscape'
 import {
   Button,
+  CategorySelect,
   ImagePicker,
-  InlineCreate,
   Input,
   Select,
   StatusMessage,
@@ -24,13 +24,11 @@ const profileItemsPath = '/profile?tab=items'
 export function ItemForm({
   initialShelfId,
   shelves: initialShelves,
-  categories: initialCategories,
   item,
   returnToProfile = false,
 }: {
   initialShelfId?: string
   shelves: Shelf[]
-  categories: string[]
   item?: Item
   returnToProfile?: boolean
 }) {
@@ -47,7 +45,6 @@ export function ItemForm({
     shelfId: initialShelfId ?? '',
   })
   const [shelves, setShelves] = useState(initialShelves)
-  const [categories, setCategories] = useState(initialCategories)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -177,42 +174,19 @@ export function ItemForm({
               }}
             />
           </div>
-          <div className="stack-small">
-            <Select
-              label="Category *"
-              value={form.category}
-              disabled={busy}
-              onChange={(e) => change('category', e.target.value)}
-              error={errors.category}
-            >
-              <option value="">Select a category</option>
-              {categories.map((category) => (
-                <option key={category}>{category}</option>
-              ))}
-            </Select>
-            <InlineCreate
-              label="+ Add custom category"
-              disabled={busy}
-              fields={[
-                {
-                  key: 'name',
-                  label: 'Category name',
-                  required: true,
-                  maxLength: 60,
-                },
-              ]}
-              onCreate={async (values) => {
-                const category = await api.createCategory(values.name)
-                setCategories((previous) => [...previous, category])
-                change('category', category)
-              }}
-            />
-          </div>
+          <CategorySelect
+            label="Category *"
+            value={form.category}
+            required
+            disabled={busy}
+            onChange={(value) => change('category', value)}
+            error={errors.category}
+          />
           <Input
             label="Tags"
             value={form.tags}
             onChange={(e) => change('tags', e.target.value)}
-            hint="Separate tags with commas."
+            hint="Use comma-separated tags for specific details, e.g. Pokémon, vintage, rare."
           />
         </div>
       </div>

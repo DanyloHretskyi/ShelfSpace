@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { webcrypto } from 'node:crypto'
 import test from 'node:test'
 import { InMemoryMockApi, MockShelfSpaceApi } from '../src/services/mock/mockApi'
-import { MemoryMockRepository } from '../src/services/mock/mockState'
+import { MemoryMockRepository, migrateLegacyCategories } from '../src/services/mock/mockState'
+import type { MockState } from '../src/services/mock/mockState'
 import { memorySession } from '../src/services/mock/localSession'
 import { StoredImages } from '../src/services/mock/storedImages'
 import { HttpShelfSpaceApi } from '../src/services/http/httpApi'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../src/services/catalog'
-import { CATEGORIES } from '../src/services/catalog'
+import { CATEGORIES } from '../src/domain/categories'
 import { validateImage } from '../src/ui/ImagePicker/imageValidation'
 if (!globalThis.crypto)
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto })
@@ -355,7 +356,7 @@ test('search combines keyword, category, and tag; read results cannot mutate see
     (
       await api.search({
         keyword: 'Coltrane',
-        category: 'Memorabilia',
+        category: 'Vinyl & Music',
         tag: 'jazz',
       })
     ).items.map((i) => i.id),
@@ -468,29 +469,62 @@ test('custom shelves are owned, validated, and can store items', async () => {
     true,
   )
 })
-test('custom categories appear in the catalog and work in item creation, editing, and search', async () => {
+test('only system categories can be saved and edited and search uses the selected category', async () => {
   const api = await signedIn()
   assert.deepEqual(await api.getCategories(), CATEGORIES)
-  const category = await api.createCategory('  Fountain pens  ')
-  assert.equal(category, 'Fountain pens')
-  await assert.rejects(api.createCategory('fountain pens'), /already/)
-  await assert.rejects(api.createCategory(' '))
-  const item = await api.createItem({ ...payload, category })
-  assert.ok(
-    (await api.search({ category })).items.some((i) => i.id === item.id),
-  )
-  await api.updateItem(item.id, { ...payload, category, name: 'Favorite pen' })
-  assert.equal((await api.getItem(item.id))?.name, 'Favorite pen')
+  assert.ok((await api.getItems()).every((item) => CATEGORIES.includes(item.category)))
+  const item = await api.createItem({ ...payload, category: 'Trading Cards', tags: [] })
+  assert.equal((await api.getItem(item.id))?.category, 'Trading Cards')
+  assert.ok((await api.search({ category: 'Trading Cards' })).items.some(({ id }) => id === item.id))
+  await api.updateItem(item.id, { ...payload, category: 'Cameras' })
+  assert.equal((await api.getItem(item.id))?.category, 'Cameras')
   await assert.rejects(
-    api.createItem({ ...payload, category: 'Not in catalog' }),
+    api.createItem({ ...payload, category: 'Fountain pens' }),
     /category/,
   )
-  await api.logout()
-  await assert.rejects(api.createCategory('Private'))
-  assert.equal(
-    (await new InMemoryMockApi().getCategories()).includes(category),
-    false,
+  await assert.rejects(
+    api.updateItem(item.id, { ...payload, category: 'Fountain pens' }),
+    /category/,
   )
+  assert.equal((await api.getItem(item.id))?.category, 'Cameras')
+})
+
+test('stored legacy categories migrate in place and preserve user details and custom labels', async () => {
+  const repository = new MemoryMockRepository()
+  const api = new MockShelfSpaceApi(repository)
+  await api.login(DEMO_EMAIL, DEMO_PASSWORD)
+  const item = await api.createItem(payload)
+  const savedItem = await api.createItem({ ...payload, name: 'Saved custom item', tags: ['travel', 'fountain pens'] })
+  await api.toggleSaved(savedItem.id)
+
+  await repository.write(({ state }) => {
+    const legacy: MockState & { categories?: string[] } = state
+    legacy.categories = ['Tech', 'Games', 'Coins', 'Fountain pens']
+    const before = new Map(state.items.map((item) => [item.id, item]))
+    before.get('camera')!.category = 'Memorabilia'
+    before.get('kind-blue')!.category = 'TradING Cards'
+    before.get('mykola-find-1')!.category = 'Games'
+    before.get('oksana-find-1')!.category = 'Coins'
+    before.get('hobbit')!.category = 'Games'
+    before.get('forest')!.category = 'Tech'
+    before.get(item.id)!.category = 'Fountain pens'
+    before.get(savedItem.id)!.category = 'Fountain pens'
+    assert.equal(migrateLegacyCategories(legacy), true)
+    assert.equal(migrateLegacyCategories(legacy), false)
+    assert.ok(!Object.hasOwn(legacy, 'categories'))
+    assert.equal(state.items.length, before.size)
+  })
+
+  assert.equal((await api.getItem('camera'))?.category, 'Cameras')
+  assert.equal((await api.getItem('kind-blue'))?.category, 'Trading Cards')
+  assert.equal((await api.getItem('mykola-find-1'))?.category, 'Board Games')
+  assert.equal((await api.getItem('oksana-find-1'))?.category, 'Coins & Currency')
+  assert.equal((await api.getItem('hobbit'))?.category, 'Video Games')
+  assert.equal((await api.getItem('forest'))?.category, 'Tech & Gadgets')
+  assert.deepEqual(await api.getItem(item.id), { ...item, category: 'Other', tags: ['new', 'Fountain pens'] })
+  assert.deepEqual((await api.getSaved()).find(({ id }) => id === savedItem.id),
+    { ...savedItem, category: 'Other' })
+  assert.equal((await api.search({ category: 'Other', tag: 'Fountain pens' })).items.length, 2)
 })
 test('item order can move both ways, respects boundaries, and stays valid when moving shelves', async () => {
   const api = await signedIn()

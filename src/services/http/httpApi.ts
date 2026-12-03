@@ -5,6 +5,7 @@ import type {
   Shelf,
   User,
 } from '../../domain/types'
+import { CATEGORIES } from '../../domain/categories'
 import type {
   CollectorSummary,
   CreateItemInput,
@@ -81,11 +82,8 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
   updateShelfCover(id: string, coverUrl: string) {
     return this.updateShelf(id, { coverUrl })
   }
-  getCategories() {
-    return this.request<string[]>('/categories')
-  }
-  createCategory(name: string) {
-    return this.request<string>('/categories', 'POST', { name })
+  async getCategories() {
+    return [...CATEGORIES]
   }
   getItems(shelfId?: string) {
     return this.request<Item[]>(

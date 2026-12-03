@@ -56,7 +56,6 @@ export interface ShelfSpaceApi {
   updateShelf(id: string, input: UpdateShelfInput): Promise<Shelf>
   updateShelfCover(id: string, coverUrl: string): Promise<Shelf>
   getCategories(): Promise<string[]>
-  createCategory(name: string): Promise<string>
   getItems(shelfId?: string): Promise<Item[]>
   getItem(id: string): Promise<Item | undefined>
   createItem(input: CreateItemInput): Promise<Item>

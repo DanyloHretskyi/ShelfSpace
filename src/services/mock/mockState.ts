@@ -1,5 +1,5 @@
 import type { Comment, Item, Shelf, User } from '../../domain/types'
-import { CATEGORIES } from '../catalog'
+import { resolveCategory } from '../../domain/categories'
 import { seedComments, seedFollows, seedItems, seedShelves, seedUsers } from './data'
 
 export type StoredImage = string | { id: string; blob: Blob }
@@ -17,7 +17,6 @@ export interface MockState {
   shelves: StoredShelf[]
   items: StoredItem[]
   comments: Comment[]
-  categories: string[]
   saved: Map<string, Set<string>>
   follows: Map<string, Set<string>>
   reactions: Map<string, Set<string>>
@@ -40,13 +39,46 @@ export function createSeedRecords(): MockRecords {
       shelves: structuredClone(seedShelves),
       items: structuredClone(seedItems),
       comments: structuredClone(seedComments),
-      categories: [...CATEGORIES],
       saved: new Map([['olena', new Set(['coltrane', 'camera'])]]),
       follows: new Map(seedFollows.map(([id, following]) => [id, new Set(following)])),
       reactions: new Map(),
     },
     accounts: new Map(),
   }
+}
+
+const seedCategories = new Map(seedItems.map(({ id, category }) => [id, category]))
+const formerSeedCategories = new Map([
+  ['kind-blue', 'Memorabilia'],
+  ['coltrane', 'Memorabilia'],
+  ['camera', 'Memorabilia'],
+  ['little-house', 'Figures & Collectibles'],
+  ['andrii-find-1', 'Memorabilia'],
+  ['andrii-find-2', 'Memorabilia'],
+  ['kateryna-find-1', 'Tech'],
+  ['kateryna-find-2', 'Tech'],
+  ['taras-find-1', 'Figures & Collectibles'],
+  ['taras-find-2', 'Figures & Collectibles'],
+  ['roman-find-1', 'Memorabilia'],
+  ['mykola-find-1', 'Games'],
+  ['denys-find-1', 'Tech'],
+])
+
+export function migrateLegacyCategories(state: MockState & { categories?: string[] }): boolean {
+  if (!('categories' in state)) return false
+
+  for (const item of state.items) {
+    const oldCategory = item.category.trim()
+    const category = formerSeedCategories.get(item.id) === oldCategory
+      ? seedCategories.get(item.id)
+      : resolveCategory(oldCategory)
+    if (!category && oldCategory && !item.tags.some((tag) => tag.toLowerCase() === oldCategory.toLowerCase())) {
+      item.tags.push(oldCategory)
+    }
+    item.category = category ?? 'Other'
+  }
+  delete state.categories
+  return true
 }
 
 export class MemoryMockRepository implements MockRepository {

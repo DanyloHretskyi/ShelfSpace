@@ -1,4 +1,5 @@
 import type { Comment, Item, Session, Shelf, User } from '../../domain/types'
+import { CATEGORIES } from '../../domain/categories'
 import type {
   CreateItemInput,
   ItemCounts,
@@ -222,21 +223,7 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
     return this.updateShelf(shelfId, { coverUrl })
   }
   async getCategories() {
-    return this.read((state) => {
-      return copy(state.categories)
-    })
-  }
-  async createCategory(name: string) {
-    return this.write((state) => {
-      this.me(state)
-      const category = name.trim()
-      if (!category || category.length > 60)
-        throw new Error('Enter a category name of 1–60 characters.')
-      if (state.categories.some((c) => c.toLowerCase() === category.toLowerCase()))
-        throw new Error('This category already exists. Select it from the list.')
-      state.categories.push(category)
-      return category
-    })
+    return [...CATEGORIES]
   }
   async getItems(shelfId?: string) {
     return this.read((state) => {
@@ -283,8 +270,8 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
       )
     )
       throw new Error('Complete the required item fields.')
-    if (!state.categories.includes(input.category))
-      throw new Error('Select an existing category or add a custom category.')
+    if (!CATEGORIES.includes(input.category))
+      throw new Error('Select a category from the list.')
   }
   async updateItem(itemId: string, input: CreateItemInput): Promise<Item> {
     const item = await this.write((state) => {

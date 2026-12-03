@@ -134,7 +134,7 @@ export const seedItems: Item[] = [
     name: 'Miles Davis — Kind of Blue',
     description:
       'The record that started my jazz collection. Warm sound and a little crackle.',
-    category: 'Memorabilia',
+    category: 'Vinyl & Music',
     tags: ['jazz', 'classics'],
     imageUrl: '/images/vinyl.svg',
     createdAt: '2026-10-20T12:00:00Z',
@@ -147,7 +147,7 @@ export const seedItems: Item[] = [
     name: 'John Coltrane — Blue Train',
     description:
       'A reissue of the legendary 1957 session. Found in a small record shop.',
-    category: 'Memorabilia',
+    category: 'Vinyl & Music',
     tags: ['jazz', 'classics'],
     imageUrl: '/images/record.svg',
     createdAt: '2026-11-01T12:00:00Z',
@@ -160,7 +160,7 @@ export const seedItems: Item[] = [
     name: 'Film camera, 1978',
     description:
       'A mechanical camera from the family archive. Still working and keeping our stories.',
-    category: 'Memorabilia',
+    category: 'Cameras',
     tags: ['photography', 'retro'],
     imageUrl: '/images/camera.svg',
     createdAt: '2026-10-30T12:00:00Z',
@@ -173,7 +173,7 @@ export const seedItems: Item[] = [
     name: 'Little house by the forest',
     description:
       'A handmade ceramic miniature brought home from a trip to the Carpathians.',
-    category: 'Figures & Collectibles',
+    category: 'Miniatures',
     tags: ['handmade', 'Ukrainian'],
     imageUrl: '/images/miniature.svg',
     createdAt: '2026-10-22T12:00:00Z',

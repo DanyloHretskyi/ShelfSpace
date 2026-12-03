@@ -12,11 +12,10 @@ export function EditItemPage() {
   const state = useLoad(`edit-item-${itemId}`, async () => ({
     item: await api.getItem(itemId),
     shelves: await api.getShelves(user!.id),
-    categories: await api.getCategories(),
   }))
   return (
     <LoadBoundary state={state}>
-      {({ item, shelves, categories }) =>
+      {({ item, shelves }) =>
         !item ? (
           <NotFound title="Item not found" />
         ) : item.ownerId !== user!.id ? (
@@ -34,7 +33,6 @@ export function EditItemPage() {
               item={item}
               initialShelfId={item.shelfId}
               shelves={shelves}
-              categories={categories}
               returnToProfile={params.get('from') === 'profile'}
             />
           </>
