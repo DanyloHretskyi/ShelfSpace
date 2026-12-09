@@ -183,7 +183,7 @@ export function ItemForm({
             error={errors.category}
           />
           <Input
-            label="Tags"
+            label="Tags (optional)"
             value={form.tags}
             onChange={(e) => change('tags', e.target.value)}
             hint="Use comma-separated tags for specific details, e.g. Pokémon, vintage, rare."
