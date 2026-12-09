@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useApi, useSession, useToast } from '../../app/providers/contexts'
@@ -10,6 +10,7 @@ import {
   Button,
   ButtonLink,
   EmptyState,
+  Icon,
   ImagePicker,
   Input,
   ItemCard,
@@ -21,15 +22,18 @@ import {
 import type { ImageStatus } from '../../ui/ImagePicker/ImagePicker'
 import { validateImage } from '../../ui/ImagePicker/imageValidation'
 import { DeleteItemDialog } from '../DeleteItemDialog'
-import { LoadBoundary, NotFound, PageHeading } from '../shared'
+import { DeleteShelfDialog } from '../DeleteShelfDialog'
+import { LoadBoundary, NotFound } from '../shared'
 
 export function ShelfPage() {
   const { shelfId = '' } = useParams()
+  const navigate = useNavigate()
   const api = useApi()
   const { user } = useSession()
   const showToast = useToast()
   const [busy, setBusy] = useState(false)
   const [editingShelfId, setEditingShelfId] = useState<string | null>(null)
+  const [deleteShelfId, setDeleteShelfId] = useState<string>()
   const [deleteTarget, setDeleteTarget] = useState<Item>()
   const settingsId = useId()
   const editShelfButton = useRef<HTMLButtonElement>(null)
@@ -95,19 +99,19 @@ export function ShelfPage() {
               ]}
               current={shelf.title}
             />
-            <div className="shelf-heading">
+            <header className="shelf-heading">
               <img className="shelf-cover" src={shelf.coverUrl} alt="" />
-              <PageHeading
-                title={shelf.title}
-                description={shelf.description}
-                eyebrow={`Items: ${items.length}`}
-                action={
-                  shelf.ownerId === user?.id && (
-                    <div className="row">
+              <div>
+                <div className="shelf-heading-top row">
+                  <div className="eyebrow">Items: {items.length}</div>
+                  {shelf.ownerId === user?.id && (
+                    <div className="item-card-actions" role="group" aria-label="Shelf actions">
                       <Button
                         ref={editShelfButton}
                         variant="secondary"
                         disabled={busy}
+                        aria-label={editing ? 'Done editing' : 'Edit shelf'}
+                        title={editing ? 'Done editing' : 'Edit shelf'}
                         aria-pressed={editing}
                         type={editing ? 'submit' : 'button'}
                         form={editing ? settingsId : undefined}
@@ -118,16 +122,34 @@ export function ShelfPage() {
                           setEditingShelfId(shelfId)
                         }}
                       >
-                        {editing ? 'Done editing' : 'Edit shelf'}
+                        <Icon name="edit" />
                       </Button>
-                      <ButtonLink to={`/shelves/${shelfId}/add`}>
-                        + Add item
-                      </ButtonLink>
+                      <Button
+                        variant="secondary"
+                        className="item-delete"
+                        disabled={busy}
+                        aria-label="Delete shelf"
+                        title="Delete shelf"
+                        onClick={() => setDeleteShelfId(shelf.id)}
+                      >
+                        <Icon name="trash" />
+                      </Button>
                     </div>
-                  )
-                }
-              />
-            </div>
+                  )}
+                </div>
+                <div className="page-heading">
+                  <div className="stack-small">
+                    <Text variant="h1">{shelf.title}</Text>
+                    {shelf.description && <Text muted>{shelf.description}</Text>}
+                  </div>
+                  {shelf.ownerId === user?.id && (
+                    <ButtonLink to={`/shelves/${shelfId}/add`}>
+                      + Add item
+                    </ButtonLink>
+                  )}
+                </div>
+              </div>
+            </header>
             {shelf.ownerId === user?.id && editing && (
               <>
                 <ShelfSettingsForm
@@ -192,6 +214,17 @@ export function ShelfPage() {
                     </ButtonLink>
                   )
                 }
+              />
+            )}
+            {shelf.ownerId === user?.id && deleteShelfId === shelf.id && (
+              <DeleteShelfDialog
+                shelf={shelf}
+                itemCount={items.length}
+                onCancel={() => setDeleteShelfId(undefined)}
+                onDeleted={() => {
+                  setDeleteShelfId(undefined)
+                  navigate('/profile?tab=shelves', { replace: true })
+                }}
               />
             )}
             {shelf.ownerId === user?.id &&

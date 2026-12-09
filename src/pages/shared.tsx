@@ -97,9 +97,11 @@ export function ItemsGrid({
 export function ShelvesGrid({
   shelves,
   items,
+  onDeleteShelf,
 }: {
   shelves: Shelf[]
   items: Item[]
+  onDeleteShelf?: (shelf: Shelf) => void
 }) {
   return (
     <div className="grid visual-grid">
@@ -109,6 +111,7 @@ export function ShelvesGrid({
           shelf={shelf}
           itemCount={items.filter((i) => i.shelfId === shelf.id).length}
           visual
+          onDelete={onDeleteShelf && (() => onDeleteShelf(shelf))}
         />
       ))}
     </div>

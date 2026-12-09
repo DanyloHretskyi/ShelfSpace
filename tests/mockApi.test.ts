@@ -258,7 +258,7 @@ test('items can omit, add, and clear their description', async () => {
   await api.updateItem(item.id, { ...requiredFields, description: '  ' })
   assert.equal((await api.getItem(item.id))?.description, '')
 })
-test('registration creates a usable shelf, validates credentials, and rejects duplicate email', async () => {
+test('registration starts with no shelves, validates credentials, and rejects duplicate email', async () => {
   const api = new InMemoryMockApi()
   await assert.rejects(api.register('', 'broken', 'short'), {
     name: 'RegistrationValidationError',
@@ -273,7 +273,7 @@ test('registration creates a usable shelf, validates credentials, and rejects du
     'new@example.com',
     'password123',
   )
-  assert.equal((await api.getShelves(session.userId!)).length, 1)
+  assert.deepEqual(await api.getShelves(session.userId!), [])
   await assert.rejects(
     api.register('Another', 'NEW@example.com', 'password123'),
     {
@@ -281,7 +281,7 @@ test('registration creates a usable shelf, validates credentials, and rejects du
       fields: { email: 'This email is already registered.' },
     },
   )
-  const shelf = (await api.getShelves(session.userId!))[0]
+  const shelf = await api.createShelf({ title: 'Books to keep', description: '' })
   await api.createItem({ ...payload, shelfId: shelf.id })
   await api.updateProfile({
     name: 'New name',
@@ -386,6 +386,39 @@ test('only the item owner can delete it and the shelf order stays contiguous', a
   assert.deepEqual(await api.getSaved(), [])
   assert.ok(await api.getItem('coltrane'))
 })
+test('only the shelf owner can delete a shelf and its item activity', async () => {
+  const repository = new MemoryMockRepository()
+  const owner = new MockShelfSpaceApi(repository)
+  const viewer = new MockShelfSpaceApi(repository)
+  await assert.rejects(owner.deleteShelf('books'), /Log in/)
+  await owner.login(DEMO_EMAIL, DEMO_PASSWORD)
+  await viewer.register('Shelf viewer', 'shelf-viewer@example.test', 'password123')
+  await viewer.toggleSaved('hobbit')
+  await viewer.toggleReaction('hobbit')
+  await viewer.addComment('hobbit', 'I saved this edition.')
+  await assert.rejects(viewer.deleteShelf('books'), /own shelves/)
+  assert.ok(await owner.getShelf('books'))
+  assert.ok(await owner.getItem('hobbit'))
+
+  await owner.deleteShelf('books')
+  assert.equal(await owner.getShelf('books'), undefined)
+  assert.deepEqual(await owner.getItems('books'), [])
+  assert.equal(await owner.getItem('hobbit'), undefined)
+  assert.equal(await owner.getItem('forest'), undefined)
+  assert.deepEqual(await viewer.getSaved(), [])
+  assert.ok(await owner.getShelf('vinyl'))
+  assert.ok(await owner.getItem('kind-blue'))
+  await repository.read(({ state }) => {
+    for (const id of ['hobbit', 'forest']) {
+      assert.equal(state.comments.some((comment) => comment.itemId === id), false)
+      assert.equal(state.reactions.has(id), false)
+    }
+  })
+
+  const emptyShelf = await owner.createShelf({ title: 'An empty shelf', description: '' })
+  await owner.deleteShelf(emptyShelf.id)
+  assert.equal(await owner.getShelf(emptyShelf.id), undefined)
+})
 test('demo data fills every search group and both profile connection lists', async () => {
   const api = await signedIn()
   const { items, shelves, users } = await api.search({})
@@ -488,6 +521,9 @@ test('future HTTP adapter encodes routes, sends JSON, handles no-content and fai
     await api.logout()
     assert.equal(await api.deleteItem('a/b'), undefined)
     assert.equal(calls.at(-1)?.url, '/api/items/a%2Fb')
+    assert.equal(calls.at(-1)?.init?.method, 'DELETE')
+    assert.equal(await api.deleteShelf('a/b'), undefined)
+    assert.equal(calls.at(-1)?.url, '/api/shelves/a%2Fb')
     assert.equal(calls.at(-1)?.init?.method, 'DELETE')
     await api.setFollowing('a/b', true)
     assert.equal(calls.at(-1)?.url, '/api/users/a%2Fb/follow')
