@@ -82,6 +82,9 @@ export class HttpShelfSpaceApi implements ShelfSpaceApi {
   updateShelfCover(id: string, coverUrl: string) {
     return this.updateShelf(id, { coverUrl })
   }
+  deleteShelf(id: string) {
+    return this.request<void>(`/shelves/${encodeURIComponent(id)}`, 'DELETE')
+  }
   async getCategories() {
     return [...CATEGORIES]
   }

@@ -971,6 +971,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           ['Shelves · 1', 'Items · 1'],
         )
         assert.ok(within(publicPanel).getByRole('heading', { name: 'Shelves', level: 2 }))
+        assert.equal(within(publicPanel).queryByRole('button', { name: /^Delete shelf / }), null)
         const publicHeading = canvas.getByRole('heading', { name: 'Marko Lisovyi', level: 1 })
         const publicHeader = within(publicHeading.closest('.profile-header')!)
         assert.ok(publicHeader.getByRole('button', {
@@ -1025,6 +1026,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submit(/^Shelves ·/)
         await link('Jazz after midnight, 1 item')
         assert.equal(canvas.queryByRole('button', { name: 'Edit shelf' }), null)
+        assert.equal(canvas.queryByRole('button', { name: 'Delete shelf' }), null)
         assert.equal(canvas.queryByRole('form', { name: 'Shelf settings' }), null)
         assert.equal(document.querySelector('.shelf-cover')?.getAttribute('src'), '/images/vinyl.svg')
         assert.equal(canvas.queryByRole('spinbutton', { name: /^Position of / }), null)
@@ -1175,6 +1177,11 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await submitRegistration()
         assert.equal(dom.window.location.pathname, '/profile')
         assert.ok(canvas.getByRole('heading', { name: 'New Collector' }))
+        assert.ok(canvas.getByRole('button', { name: 'Shelves · 0', pressed: true }))
+        const collection = within(canvas.getByRole('region', { name: 'Profile collection' }))
+        assert.ok(collection.getByRole('heading', { name: 'Your collection starts here' }))
+        assert.ok(collection.getByText('Create a shelf to make room for your first find.'))
+        assert.ok(collection.getByRole('button', { name: '+ Create shelf' }))
         await submit('Saved · 0')
         assert.ok(canvas.getByText('Save your first find'))
         assert.ok(canvas.getByRole('link', { name: 'Go to Search' }))
@@ -1292,6 +1299,85 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       await select('Sort search results', 'name-asc')
       assert.equal(taggedItems.getAllByRole('link').length, 16)
       assert.match(firstResult('Items', 20).getAttribute('aria-label') ?? '', /item 6 —/)
+    })
+    await t.test('an owner can edit or delete a shelf from its header', async () => {
+      const shelf = await service.createShelf({ title: 'Shelf to delete', description: '' })
+      const item = await service.createItem({
+        shelfId: shelf.id,
+        name: 'Book on the deleted shelf',
+        category: 'Books & Comics',
+        tags: [],
+        imageUrl: '/images/books.svg',
+      })
+      await link('Profile')
+      await link('Shelf to delete, 1 item')
+      const actions = within(canvas.getByRole('group', { name: 'Shelf actions' }))
+      const editShelf = actions.getByRole('button', { name: 'Edit shelf' })
+      const deleteShelf = actions.getByRole('button', { name: 'Delete shelf' })
+      for (const control of [editShelf, deleteShelf]) {
+        assert.ok(control.querySelector('svg'))
+        assert.equal(control.textContent, '')
+      }
+      await click(editShelf)
+      const settings = within(canvas.getByRole('form', { name: 'Shelf settings' }))
+      assert.equal(settings.queryByRole('button', { name: 'Delete shelf' }), null)
+      await click(settings.getByRole('button', { name: 'Cancel' }))
+      assert.equal(canvas.queryByRole('form', { name: 'Shelf settings' }), null)
+      await click(deleteShelf)
+      const dialog = within(canvas.getByRole('dialog', { name: 'Delete shelf?' }))
+      assert.ok(dialog.getByText(/all items on it will be permanently deleted/))
+      assert.ok(dialog.getByText(/currently contains 1 item/))
+      const cancel = dialog.getByRole('button', { name: 'Cancel' })
+      assert.equal(document.activeElement, cancel)
+      await click(cancel)
+      assert.equal(document.activeElement, deleteShelf)
+      assert.ok(await service.getShelf(shelf.id))
+
+      await click(deleteShelf)
+      await click(within(canvas.getByRole('dialog', { name: 'Delete shelf?' }))
+        .getByRole('button', { name: 'Delete shelf' }))
+      assert.equal(dom.window.location.pathname, '/profile')
+      assert.equal(dom.window.location.search, '?tab=shelves')
+      assert.ok(canvas.getByRole('button', { name: 'Shelves · 0', pressed: true }))
+      assert.ok(canvas.getByText('Shelf “Shelf to delete” deleted.'))
+      assert.equal(await service.getItem(item.id), undefined)
+    })
+    await t.test('an owner can delete a shelf from its profile card', async () => {
+      const shelf = await service.createShelf({ title: 'Shelf to delete from profile', description: '' })
+      const item = await service.createItem({
+        shelfId: shelf.id,
+        name: 'Book on the profile shelf',
+        category: 'Books & Comics',
+        tags: [],
+        imageUrl: '/images/books.svg',
+      })
+      await link('Search')
+      await link('Profile')
+      const card = canvas.getByRole('link', { name: 'Shelf to delete from profile, 1 item' })
+      const deleteShelf = canvas.getByRole('button', { name: 'Delete shelf Shelf to delete from profile' })
+      assert.equal(card.contains(deleteShelf), false)
+      assert.ok(deleteShelf.querySelector('svg'))
+      assert.equal(deleteShelf.textContent, '')
+
+      await click(deleteShelf)
+      const dialog = within(canvas.getByRole('dialog', { name: 'Delete shelf?' }))
+      assert.ok(dialog.getByText(/currently contains 1 item/))
+      const cancel = dialog.getByRole('button', { name: 'Cancel' })
+      assert.equal(document.activeElement, cancel)
+      await click(cancel)
+      assert.equal(document.activeElement, deleteShelf)
+      assert.ok(await service.getShelf(shelf.id))
+
+      await click(deleteShelf)
+      await click(within(canvas.getByRole('dialog', { name: 'Delete shelf?' }))
+        .getByRole('button', { name: 'Delete shelf' }))
+      assert.equal(dom.window.location.pathname, '/profile')
+      assert.equal(canvas.queryByRole('link', { name: 'Shelf to delete from profile, 1 item' }), null)
+      const shelvesTab = canvas.getByRole('button', { name: 'Shelves · 0', pressed: true })
+      assert.equal(document.activeElement, shelvesTab)
+      assert.ok(canvas.getByRole('button', { name: 'Items · 0' }))
+      assert.ok(canvas.getByText('Shelf “Shelf to delete from profile” deleted.'))
+      assert.equal(await service.getItem(item.id), undefined)
     })
     await t.test('reset requires confirmation, restores the demo, and signs out', async () => {
       const active = await service.getSession()

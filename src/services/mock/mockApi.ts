@@ -111,13 +111,6 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
         interests: [],
       })
       accounts.set(userId, verifier)
-      state.shelves.push({
-        id: id(),
-        ownerId: userId,
-        title: 'My first shelf',
-        description: 'The beginning of my collection.',
-        coverUrl: '/images/books.svg',
-      })
     })
     this.session.set(userId)
     return { userId }
@@ -222,6 +215,16 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
   updateShelfCover(shelfId: string, coverUrl: string) {
     return this.updateShelf(shelfId, { coverUrl })
   }
+  async deleteShelf(shelfId: string): Promise<void> {
+    return this.write((state) => {
+      this.ownShelf(state, shelfId)
+      const itemIds = new Set(
+        state.items.filter((item) => item.shelfId === shelfId).map((item) => item.id),
+      )
+      this.removeItems(state, itemIds)
+      state.shelves = state.shelves.filter((shelf) => shelf.id !== shelfId)
+    })
+  }
   async getCategories() {
     return [...CATEGORIES]
   }
@@ -302,12 +305,18 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
       if (item.ownerId !== userId)
         throw new Error('You can only delete your own items.')
 
-      state.items = state.items.filter((entry) => entry.id !== itemId)
-      state.comments = state.comments.filter((comment) => comment.itemId !== itemId)
-      state.reactions.delete(itemId)
-      for (const savedItems of state.saved.values()) savedItems.delete(itemId)
+      this.removeItems(state, new Set([itemId]))
       this.normalizeOrder(state, item.shelfId)
     })
+  }
+  private removeItems(state: MockState, itemIds: ReadonlySet<string>) {
+    if (!itemIds.size) return
+    state.items = state.items.filter((item) => !itemIds.has(item.id))
+    state.comments = state.comments.filter((comment) => !itemIds.has(comment.itemId))
+    for (const itemId of itemIds) state.reactions.delete(itemId)
+    for (const savedItems of state.saved.values()) {
+      for (const itemId of itemIds) savedItems.delete(itemId)
+    }
   }
   private itemsInOrder(state: MockState, shelfId: string) {
     return state.items
