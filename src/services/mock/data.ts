@@ -7,13 +7,14 @@ export const demoCredentials = {
   email: 'demo@shelfspace.app',
   password: 'ShelfSpace123',
 }
+export const demoAvatarUrl = '/images/viktor-avatar.png'
 // Local illustrations keep this prototype independent of external image services.
 export const seedUsers: Omit<User, 'followerCount'>[] = [
   {
     id: 'olena',
     name: 'Viktor Shchur',
     email: demoCredentials.email,
-    avatarUrl: '/images/viktor-avatar.png',
+    avatarUrl: demoAvatarUrl,
     bio: 'Collecting things with a story: old editions, warm vinyl sounds, and small worlds on my shelves.',
     interests: ['Books & Comics', 'Vinyl', 'Vintage'],
   },

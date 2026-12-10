@@ -27,6 +27,34 @@ async function signedIn() {
   return api
 }
 
+test('the default avatar is added once to an existing demo profile with no avatar', () => {
+  const { state } = createSeedRecords()
+  state.demoActivityVersion = 4
+  const viktor = state.users.find(({ id }) => id === 'olena')!
+  viktor.avatarUrl = ''
+  const before = structuredClone(state)
+
+  assert.equal(applyDemoActivity(state), true)
+  before.users.find(({ id }) => id === 'olena')!.avatarUrl = '/images/viktor-avatar.png'
+  assert.deepEqual(state, { ...before, demoActivityVersion: 5 })
+
+  viktor.avatarUrl = ''
+  assert.equal(applyDemoActivity(state), false)
+  assert.equal(viktor.avatarUrl, '')
+})
+
+test('adding the default demo avatar preserves a custom URL or uploaded blob', () => {
+  for (const avatarUrl of ['/images/forest.svg', { id: 'custom', blob: new Blob(['avatar']) }]) {
+    const { state } = createSeedRecords()
+    state.demoActivityVersion = 4
+    const viktor = state.users.find(({ id }) => id === 'olena')!
+    viktor.avatarUrl = avatarUrl
+
+    assert.equal(applyDemoActivity(state), true)
+    assert.equal(viktor.avatarUrl, avatarUrl)
+  }
+})
+
 test('adding demo activity preserves existing comments and likes and skips deleted items', () => {
   const { state } = createSeedRecords()
   delete state.demoActivityVersion

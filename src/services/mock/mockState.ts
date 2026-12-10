@@ -1,10 +1,10 @@
 import type { Comment, Item, Shelf, User } from '../../domain/types'
 import { resolveCategory } from '../../domain/categories'
-import { seedFollows, seedItems, seedShelves, seedUsers } from './data'
+import { demoAvatarUrl, seedFollows, seedItems, seedShelves, seedUsers } from './data'
 import { seedAdditionalFollows, seedComments, seedReactions } from './demoActivity'
 import { viktorDemoCollections } from './viktorCollection'
 
-const DEMO_ACTIVITY_VERSION = 4
+const DEMO_ACTIVITY_VERSION = 5
 
 export type StoredImage = string | { id: string; blob: Blob }
 export type StoredUser = Omit<User, 'avatarUrl' | 'followerCount'> & { avatarUrl: StoredImage }
@@ -107,7 +107,11 @@ export function applyDemoActivity(state: MockState): boolean {
   const userIds = new Set(state.users.map(({ id }) => id))
   if (version < 1) addDemoItemActivity(state, userIds)
   if (version < 2) addDemoFollows(state, userIds)
-  if (userIds.has('olena')) arrangeViktorCollection(state, version)
+  if (version < 4 && userIds.has('olena')) arrangeViktorCollection(state, version)
+  if (version < 5) {
+    const demoUser = state.users.find(({ id }) => id === 'olena')
+    if (demoUser && !demoUser.avatarUrl) demoUser.avatarUrl = demoAvatarUrl
+  }
   state.demoActivityVersion = DEMO_ACTIVITY_VERSION
   return true
 }
