@@ -117,6 +117,8 @@ Logging out removes the stored session.
 
 Use **Reset demo data** in the footer to return ShelfSpace to its original demo state.
 
+Viktor Shchur's demo profile has 30 items across three shelves. Existing demo profiles receive the updated collection on reload, and a fresh demo includes eight Saved items.
+
 Resetting:
 
 - restores the original seed data
@@ -182,7 +184,7 @@ Users can:
 
 Changes are persisted in IndexedDB.
 
-When creating a shelf, you can upload a cover or enter an image URL. On a shelf you own, **Edit shelf** lets you change the name, description, and cover. Removing a custom cover restores the default image. Use **Save shelf changes** to save and stay in edit mode, or **Done editing** to save and return to browsing. The item arrows move one place at a time. To jump to a position, enter its number and press Enter or leave the field.
+When creating a shelf, you can upload a cover or enter an image URL. On a shelf you own, **Edit shelf** lets you edit its details and reorder items. Removing a custom cover restores the default image. The item arrows move one place at a time. To jump to a position, enter its number and press Enter or leave the field. **Save changes** saves the details and order while keeping edit mode open. **Done editing** saves and exits, and **Cancel** discards unsaved edits.
 
 ## Manual verification
 

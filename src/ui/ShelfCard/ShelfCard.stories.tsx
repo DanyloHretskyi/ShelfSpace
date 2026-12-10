@@ -18,6 +18,7 @@ const meta = {
     const { shelf, itemCount } = args
     const countLabel = `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`
     const card = within(canvasElement).getByRole('link', { name: `${shelf.title}, ${countLabel}` })
+    await expect(within(canvasElement).queryByRole('button', { name: /Delete shelf/ })).not.toBeInTheDocument()
     const badge = within(card).getByText(String(itemCount))
     await expect(badge).toHaveClass('shelf-card-count')
     await expect(badge).toHaveAttribute('aria-hidden', 'true')

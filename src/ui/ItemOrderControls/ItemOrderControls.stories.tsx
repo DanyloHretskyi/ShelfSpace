@@ -28,7 +28,7 @@ export const Default: Story = {
   },
 }
 export const DirectEntry: Story = {
-  args: { position: 5, total: 5, onMove: fn() },
+  args: { position: 5, total: 5, onMove: fn(), onPositionDraft: fn() },
   play: async ({ canvasElement, args }) => {
     const input = within(canvasElement).getByRole('spinbutton', { name: 'Position of The Hobbit' })
     await userEvent.clear(input)
@@ -43,7 +43,9 @@ export const DirectEntry: Story = {
     await expect(args.onMove).toHaveBeenCalledTimes(1)
     await userEvent.clear(input)
     await userEvent.type(input, '3')
+    await expect(args.onPositionDraft).toHaveBeenLastCalledWith(3)
     await userEvent.tab()
+    await expect(args.onPositionDraft).toHaveBeenLastCalledWith(null)
     await expect(args.onMove).toHaveBeenCalledTimes(2)
     await expect(args.onMove).toHaveBeenLastCalledWith(3)
   },

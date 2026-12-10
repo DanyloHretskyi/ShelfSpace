@@ -66,6 +66,7 @@ export function ItemsGrid({
   users,
   savedIds = [],
   visual = false,
+  className = '',
   actionsForItem,
   detailsForItem,
 }: {
@@ -73,11 +74,12 @@ export function ItemsGrid({
   users: User[]
   savedIds?: string[]
   visual?: boolean
+  className?: string
   actionsForItem?: (item: Item) => ItemCardActions | undefined
   detailsForItem?: (item: Item) => Pick<ItemCardProps, 'saved' | 'counts' | 'bookmark'>
 }) {
   return (
-    <div className={visual ? 'grid visual-grid item-grid' : 'grid'}>
+    <div className={['grid', visual && 'visual-grid item-grid', className].filter(Boolean).join(' ')}>
       {items.map((item) => (
         <ItemCard
           key={item.id}
@@ -97,21 +99,20 @@ export function ItemsGrid({
 export function ShelvesGrid({
   shelves,
   items,
-  onDeleteShelf,
+  searchResults = false,
 }: {
   shelves: Shelf[]
   items: Item[]
-  onDeleteShelf?: (shelf: Shelf) => void
+  searchResults?: boolean
 }) {
   return (
-    <div className="grid visual-grid">
+    <div className={searchResults ? 'grid search-shelf-grid' : 'grid visual-grid'}>
       {shelves.map((shelf) => (
         <ShelfCard
           key={shelf.id}
           shelf={shelf}
           itemCount={items.filter((i) => i.shelfId === shelf.id).length}
           visual
-          onDelete={onDeleteShelf && (() => onDeleteShelf(shelf))}
         />
       ))}
     </div>

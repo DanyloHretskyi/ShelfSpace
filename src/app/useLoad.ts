@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 export function useLoad<T>(key: string, loader: () => Promise<T>) {
   const loaderRef = useRef(loader)
   loaderRef.current = loader
+  const requestRef = useRef<{ key: string }>(null)
   const [version, setVersion] = useState(0)
   const [state, setState] = useState<{
     key: string
@@ -10,7 +11,8 @@ export function useLoad<T>(key: string, loader: () => Promise<T>) {
     error: string
   }>({ key, loading: true, error: '' })
   useEffect(() => {
-    let active = true
+    const request = { key }
+    requestRef.current = request
     setState((previous) => ({
       ...previous,
       key,
@@ -20,10 +22,10 @@ export function useLoad<T>(key: string, loader: () => Promise<T>) {
     loaderRef
       .current()
       .then((data) => {
-        if (active) setState({ key, data, loading: false, error: '' })
+        if (requestRef.current === request) setState({ key, data, loading: false, error: '' })
       })
       .catch((e) => {
-        if (active)
+        if (requestRef.current === request)
           setState({
             key,
             loading: false,
@@ -31,9 +33,16 @@ export function useLoad<T>(key: string, loader: () => Promise<T>) {
           })
       })
     return () => {
-      active = false
+      if (requestRef.current === request) requestRef.current = null
     }
   }, [key, version])
   const reload = useCallback(() => setVersion((v) => v + 1), [])
-  return { ...state, loading: state.loading || state.key !== key, reload }
+  const updateData = useCallback((update: (data: T) => T) => {
+    // A result started before a successful write can contain stale data.
+    if (requestRef.current?.key === key) requestRef.current = null
+    setState((previous) => previous.key === key && previous.data !== undefined
+      ? { key, data: update(previous.data), loading: false, error: '' }
+      : previous)
+  }, [key])
+  return { ...state, loading: state.loading || state.key !== key, reload, updateData }
 }

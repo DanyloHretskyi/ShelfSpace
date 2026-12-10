@@ -145,7 +145,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         const tabs = within(canvas.getByRole('group', { name: 'Profile collection view' }))
         assert.deepEqual(
           tabs.getAllByRole('button').map((tab) => tab.textContent),
-          ['Shelves · 3', 'Items · 3', 'Saved · 2'],
+          ['Shelves · 3', 'Items · 30', 'Saved · 8'],
         )
         assert.ok(tabs.getByRole('button', { name: 'Shelves · 3', pressed: true }))
         const heading = canvas.getByRole('heading', { name: 'Viktor Shchur' })
@@ -273,6 +273,9 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await click(addItem)
         assert.equal(dom.window.location.pathname, '/profile/items/add')
         assert.ok(canvas.getByRole('heading', { name: 'Add item', level: 1 }))
+        const itemName = canvas.getByLabelText('Name *') as HTMLInputElement
+        assert.equal(itemName.maxLength, 50)
+        assert.ok(canvas.getByText('Up to 50 characters.'))
         const shelf = canvas.getByLabelText('Shelf *') as HTMLSelectElement
         assert.equal(shelf.value, '')
         assert.equal(
@@ -335,6 +338,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           canvas.getByRole('group', { name: 'Actions for Quick profile item' }),
         )
         await click(actions.getByRole('link', { name: 'Edit Quick profile item' }))
+        assert.equal((canvas.getByLabelText('Name *') as HTMLInputElement).maxLength, 50)
         const description = canvas.getByLabelText('Description (optional)')
         assert.equal((description as HTMLTextAreaElement).value, '')
         await fill('Description (optional)', 'Edited from the profile.')
@@ -459,7 +463,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           dom.window.dispatchEvent(new dom.window.PopStateEvent('popstate'))
         })
         assert.equal(canvas.queryByRole('link', { name: '+ Add item' }), null)
-        await link('Stories on paper, 2 items')
+        await link('Stories on paper, 11 items')
         await link('+ Add item')
         await submit('Save item')
         assert.equal(canvas.queryByRole('alert'), null)
@@ -553,7 +557,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
     )
     await t.test(
       'item editing, shelf settings, and both ordering controls save their changes',
-      async () => {
+      async (editTest) => {
         await link(/UX test item — Trading Cards/)
         await link('Edit item')
         assert.equal(canvas.queryByRole('button', { name: '+ Add custom category' }), null)
@@ -599,7 +603,9 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         await fill('Shelf description', 'Saved shelf description.')
         await submit('Image URL')
         await fill('Image URL', '/images/forest.svg')
-        await submit('Save shelf changes')
+        const saveShelf = canvas.getByRole('button', { name: 'Save changes' })
+        assert.ok(saveShelf.classList.contains('button-primary'))
+        await click(saveShelf)
         assert.ok(canvas.getByRole('heading', { name: 'Renamed UX test shelf', level: 1 }))
         assert.ok(canvas.getByText('Saved shelf description.', { selector: '.shelf-heading p' }))
         assert.equal(document.querySelector('.shelf-cover')?.getAttribute('src'), '/images/forest.svg')
@@ -607,10 +613,11 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           canvas.getAllByRole('spinbutton', { name: /^Position of / }).map((input) => (input as HTMLInputElement).value),
           ['1', '2'],
         )
+        const storedOrder = async () => (await service.getItems(newShelfId)).map(({ name }) => name)
+        assert.equal((saveShelf as HTMLButtonElement).disabled, true)
         await submit('Move Uploaded item left')
-        const movedToast = canvas.getByRole('status')
-        assert.ok(movedToast.classList.contains('toast-success'))
-        assert.ok(within(movedToast).getByText('Item moved left.'))
+        assert.equal((saveShelf as HTMLButtonElement).disabled, false)
+        assert.deepEqual(await storedOrder(), ['UX test item', 'Uploaded item'])
         const cards = Array.from(
           document.querySelectorAll('.visual-grid .visual-card'),
         )
@@ -623,8 +630,21 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           ).disabled,
           true,
         )
+        const beforeSave = await service.getItems(newShelfId)
+        const staleRead = editTest.mock.method(service, 'getItems', async () => beforeSave)
+        try {
+          await click(saveShelf)
+          assert.match(
+            document.querySelector('.visual-grid .visual-card')?.getAttribute('aria-label') ?? '',
+            /Uploaded item/,
+          )
+        } finally {
+          staleRead.mock.restore()
+        }
+        assert.deepEqual(await storedOrder(), ['Uploaded item', 'UX test item'])
+        assert.equal((saveShelf as HTMLButtonElement).disabled, true)
+
         await submit('Move Uploaded item right')
-        assert.ok(canvas.getByText('Item moved right.'))
         assert.equal(
           (
             canvas.getByRole('button', {
@@ -638,18 +658,28 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         assert.equal((canvas.getByRole('spinbutton', { name: 'Position of Uploaded item' }) as HTMLInputElement).value, '2')
         await fill('Position of Uploaded item', '1')
         await act(async () => user.keyboard('{Enter}'))
-        assert.ok(canvas.getByText('Item moved to position 1.'))
+        assert.equal((saveShelf as HTMLButtonElement).disabled, true)
+        await fill('Position of Uploaded item', '2')
+        assert.equal((saveShelf as HTMLButtonElement).disabled, false)
+        await click(saveShelf)
+        assert.deepEqual(await storedOrder(), ['UX test item', 'Uploaded item'])
+
+        await fill('Position of Uploaded item', '1')
+        await act(async () => user.keyboard('{Enter}'))
         await fill('Shelf description', 'Saved by Done editing.')
         await submit('Done editing')
         assert.equal((await service.getShelf(newShelfId))?.description, 'Saved by Done editing.')
+        assert.deepEqual(await storedOrder(), ['Uploaded item', 'UX test item'])
         assert.equal(canvas.queryByRole('spinbutton', { name: /^Position of / }), null)
         assert.equal(canvas.queryByRole('group', { name: 'Shelf image (optional)' }), null)
         assert.equal(canvas.queryByRole('button', { name: /Move .* (left|right)/ }), null)
         await submit('Edit shelf')
+        await submit('Move Uploaded item right')
         await fill('Shelf name', 'Discard this title')
         await click(within(canvas.getByRole('form', { name: 'Shelf settings' })).getByRole('button', { name: 'Cancel' }))
         assert.ok(canvas.getByRole('heading', { name: 'Renamed UX test shelf', level: 1 }))
         assert.equal(canvas.queryByRole('form', { name: 'Shelf settings' }), null)
+        assert.deepEqual(await storedOrder(), ['Uploaded item', 'UX test item'])
         assert.match(
           document
             .querySelector('.visual-grid .visual-card')!
@@ -715,13 +745,13 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       await chooseSort('Sort shelves', 'Name Z–A')
       assert.equal(titles()[0], 'Warm sounds')
       await chooseSort('Sort shelves', 'Most items')
-      assert.equal(titles()[0], 'Renamed UX test shelf')
+      assert.equal(titles()[0], 'Stories on paper')
       await click(sortShelves)
       await click(within(section).getByRole('heading', { name: 'Shelves', level: 2 }))
       assert.equal(within(section).queryByRole('menu'), null)
       const firstShelf = within(section).getAllByRole('link')[0]
-      assert.equal(firstShelf.getAttribute('aria-label'), 'Renamed UX test shelf, 2 items')
-      assert.equal(firstShelf.querySelector('.shelf-card-count')?.textContent, '2')
+      assert.equal(firstShelf.getAttribute('aria-label'), 'Stories on paper, 11 items')
+      assert.equal(firstShelf.querySelector('.shelf-card-count')?.textContent, '11')
       assert.equal(within(canvas.getByRole('group', { name: 'Profile collection view' })).queryByRole('button', { name: /^Sort/ }), null)
       const readRequests = sortTest.mock.method(service, 'getItems', service.getItems.bind(service))
       await submit(/^Items ·/)
@@ -731,7 +761,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       await chooseSort('Sort items', 'Oldest first')
       assert.equal(titles()[0], 'Miles Davis — Kind of Blue')
       await chooseSort('Sort items', 'Name A–Z')
-      assert.equal(titles()[0], 'Miles Davis — Kind of Blue')
+      assert.equal(titles()[0], 'Aerial contact sheet')
       await chooseSort('Sort items', 'Name Z–A')
       assert.equal(titles()[0], 'UX test item')
       assert.equal(countRequests.mock.callCount(), countsBeforeSort)
@@ -739,7 +769,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       await submit(/^Saved ·/)
       assert.ok(within(section).getByRole('heading', { name: 'Saved items', level: 2 }))
       await assertSort('Sort saved items', 'Newest first')
-      assert.equal(titles()[0], 'John Coltrane — Blue Train')
+      assert.equal(titles()[0], 'Bill Evans Trio — Waltz for Debby')
       await chooseSort('Sort saved items', 'Oldest first')
       assert.equal(titles()[0], 'Film camera, 1978')
       await submit(/^Items ·/)
@@ -916,7 +946,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         const profileCounts = within(profileCard.querySelector('.visual-card-counts')!)
         assert.ok(profileCounts.getByRole('img', { name: '1 comment' }))
         assert.ok(profileCounts.getByRole('img', { name: '1 like' }))
-        await submit('Saved · 3')
+        await submit('Saved · 9')
         assert.equal(dom.window.location.href, 'http://localhost/profile?tab=saved')
         const savedHeading = canvas.getByRole('heading', { name: 'Saved items', level: 2 })
         const viewControls = canvas.getByRole('group', { name: 'Profile collection view' })
@@ -946,7 +976,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
           dom.window.dispatchEvent(new dom.window.PopStateEvent('popstate'))
         })
         assert.equal(dom.window.location.href, 'http://localhost/profile?tab=saved')
-        assert.ok(canvas.getByRole('button', { name: 'Saved · 2', pressed: true }))
+        assert.ok(canvas.getByRole('button', { name: 'Saved · 8', pressed: true }))
         assert.equal(canvas.queryByRole('link', { name: /UX test item —/ }), null)
         await link('Search')
         await act(async () => {
@@ -955,7 +985,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
         })
         await closeConnections()
         assert.equal(dom.window.location.search, '?tab=saved')
-        assert.ok(canvas.getByRole('button', { name: 'Saved · 2', pressed: true }))
+        assert.ok(canvas.getByRole('button', { name: 'Saved · 8', pressed: true }))
         await link('Search')
         await fill('Search', 'Coltrane')
         await submit('Search')
@@ -1299,6 +1329,20 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       await select('Sort search results', 'name-asc')
       assert.equal(taggedItems.getAllByRole('link').length, 16)
       assert.match(firstResult('Items', 20).getAttribute('aria-label') ?? '', /item 6 —/)
+
+      await selectCategory('Category', 'Memorabilia')
+      await submit('Search')
+      await fill('Search', 'Unsubmitted search')
+      const reset = canvas.getByRole('button', { name: 'Reset search' })
+      assert.equal(reset.closest('form'), sort.form)
+      await click(reset)
+      assert.equal(dom.window.location.pathname, '/explore')
+      assert.equal(dom.window.location.search, '')
+      assert.equal((canvas.getByLabelText('Search') as HTMLInputElement).value, '')
+      assert.equal((canvas.getByLabelText('Category') as HTMLInputElement).value, 'All categories')
+      assert.equal((canvas.getByLabelText('Tag') as HTMLInputElement).value, '')
+      assert.equal(sort.value, 'newest')
+      assert.deepEqual(requests.mock.calls.at(-1)?.arguments[0], { keyword: '', category: '', tag: '' })
     })
     await t.test('an owner can edit or delete a shelf from its header', async () => {
       const shelf = await service.createShelf({ title: 'Shelf to delete', description: '' })
@@ -1342,7 +1386,7 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       assert.ok(canvas.getByText('Shelf “Shelf to delete” deleted.'))
       assert.equal(await service.getItem(item.id), undefined)
     })
-    await t.test('an owner can delete a shelf from its profile card', async () => {
+    await t.test('an owner can delete a shelf only after opening its profile card', async () => {
       const shelf = await service.createShelf({ title: 'Shelf to delete from profile', description: '' })
       const item = await service.createItem({
         shelfId: shelf.id,
@@ -1354,27 +1398,14 @@ test('Lab 2 flow and UX refinements work through the rendered application', asyn
       await link('Search')
       await link('Profile')
       const card = canvas.getByRole('link', { name: 'Shelf to delete from profile, 1 item' })
-      const deleteShelf = canvas.getByRole('button', { name: 'Delete shelf Shelf to delete from profile' })
-      assert.equal(card.contains(deleteShelf), false)
-      assert.ok(deleteShelf.querySelector('svg'))
-      assert.equal(deleteShelf.textContent, '')
-
-      await click(deleteShelf)
-      const dialog = within(canvas.getByRole('dialog', { name: 'Delete shelf?' }))
-      assert.ok(dialog.getByText(/currently contains 1 item/))
-      const cancel = dialog.getByRole('button', { name: 'Cancel' })
-      assert.equal(document.activeElement, cancel)
-      await click(cancel)
-      assert.equal(document.activeElement, deleteShelf)
-      assert.ok(await service.getShelf(shelf.id))
-
-      await click(deleteShelf)
+      assert.equal(canvas.queryByRole('button', { name: /^Delete shelf/ }), null)
+      await click(card)
+      await submit('Delete shelf')
       await click(within(canvas.getByRole('dialog', { name: 'Delete shelf?' }))
         .getByRole('button', { name: 'Delete shelf' }))
       assert.equal(dom.window.location.pathname, '/profile')
       assert.equal(canvas.queryByRole('link', { name: 'Shelf to delete from profile, 1 item' }), null)
-      const shelvesTab = canvas.getByRole('button', { name: 'Shelves · 0', pressed: true })
-      assert.equal(document.activeElement, shelvesTab)
+      assert.ok(canvas.getByRole('button', { name: 'Shelves · 0', pressed: true }))
       assert.ok(canvas.getByRole('button', { name: 'Items · 0' }))
       assert.ok(canvas.getByText('Shelf “Shelf to delete from profile” deleted.'))
       assert.equal(await service.getItem(item.id), undefined)

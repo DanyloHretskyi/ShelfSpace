@@ -11,7 +11,7 @@ export type CreateItemInput = Omit<
   'id' | 'ownerId' | 'createdAt' | 'order' | 'description'
 > & { description?: string }
 export type CreateShelfInput = Pick<Shelf, 'title' | 'description'> & { coverUrl?: string }
-export type UpdateShelfInput = Partial<CreateShelfInput>
+export type UpdateShelfInput = Partial<CreateShelfInput> & { itemOrder?: string[] }
 export type ItemMove = 'up' | 'down' | number
 export type ProfileInput = Pick<
   User,

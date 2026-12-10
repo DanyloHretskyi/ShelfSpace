@@ -4,6 +4,7 @@ import test from 'node:test'
 import { InMemoryMockApi, MockShelfSpaceApi } from '../src/services/mock/mockApi'
 import { applyDemoActivity, createSeedRecords, MemoryMockRepository, migrateLegacyCategories } from '../src/services/mock/mockState'
 import type { MockState } from '../src/services/mock/mockState'
+import { viktorDemoCollections } from '../src/services/mock/viktorCollection'
 import { memorySession } from '../src/services/mock/localSession'
 import { StoredImages } from '../src/services/mock/storedImages'
 import { HttpShelfSpaceApi } from '../src/services/http/httpApi'
@@ -78,6 +79,57 @@ test('adding demo followers preserves existing follows and skips previously appl
   assert.equal(state.follows.get('marko')!.has('andrii'), false)
 })
 
+test('the expanded demo collection is added once without replacing shelves or Saved items', () => {
+  const { state } = createSeedRecords()
+  state.demoActivityVersion = 2
+  state.shelves = state.shelves.filter(({ id }) => !id.startsWith('viktor-demo-'))
+  state.items = state.items.filter(({ id }) => !id.startsWith('viktor-demo-'))
+  state.saved.set('olena', new Set(['camera']))
+  const books = state.shelves.find(({ id }) => id === 'books')!
+  books.description = 'My edited shelf.'
+
+  assert.equal(applyDemoActivity(state), true)
+  assert.equal(state.shelves.filter(({ ownerId }) => ownerId === 'olena').length, 3)
+  assert.equal(state.items.filter(({ ownerId }) => ownerId === 'olena').length, 30)
+  assert.equal(state.shelves.find(({ id }) => id === 'books')?.description, 'My edited shelf.')
+  assert.deepEqual(state.saved.get('olena'), new Set(['camera']))
+
+  state.items = state.items.filter(({ id }) => id !== 'viktor-demo-darkroom-1')
+  assert.equal(applyDemoActivity(state), false)
+  assert.equal(state.items.some(({ id }) => id === 'viktor-demo-darkroom-1'), false)
+})
+
+test('older demo shelves are consolidated without losing pictures, moved items or customized shelves', () => {
+  const { state } = createSeedRecords()
+  state.demoActivityVersion = 3
+  for (const { legacyShelf, items } of viktorDemoCollections) {
+    state.shelves.push({ ...legacyShelf })
+    for (const seed of items) {
+      const item = state.items.find(({ id }) => id === seed.id)!
+      item.shelfId = legacyShelf.id
+      item.order = seed.order
+    }
+  }
+  const item = state.items.find(({ id }) => id === 'viktor-demo-darkroom-1')!
+  const moved = state.items.find(({ id }) => id === 'viktor-demo-darkroom-3')!
+  moved.shelfId = 'books'
+  moved.order = 2
+  item.description = 'My personal note'
+  state.saved.get('olena')!.add(item.id)
+  state.shelves.find(({ id }) => id === 'viktor-demo-timepieces')!.title = 'My watches'
+
+  assert.equal(applyDemoActivity(state), true)
+  assert.deepEqual(state.shelves.filter(({ ownerId }) => ownerId === 'olena').map(({ id }) => id),
+    ['books', 'vinyl', 'miniatures', 'viktor-demo-timepieces'])
+  assert.equal(state.items.filter(({ ownerId }) => ownerId === 'olena').length, 30)
+  assert.equal(item.shelfId, 'miniatures')
+  assert.equal(item.imageUrl, '/images/film-camera.webp')
+  assert.equal(item.description, 'My personal note')
+  assert.equal(state.saved.get('olena')!.has(item.id), true)
+  assert.deepEqual([moved.shelfId, moved.order], ['books', 2])
+  assert.equal(applyDemoActivity(state), false)
+})
+
 test('binary uploads, edits, and deletion survive service recreation independently of the session', async () => {
   const repository = new MemoryMockRepository()
   const session = memorySession()
@@ -117,8 +169,8 @@ test('binary uploads, edits, and deletion survive service recreation independent
 
   await first.resetDemoData()
   assert.equal(await first.getShelf(shelf.id), undefined)
-  assert.equal((await first.getUser('olena'))?.avatarUrl, '')
-  assert.equal((await restored.search({})).items.length, 25)
+  assert.equal((await first.getUser('olena'))?.avatarUrl, '/images/viktor-avatar.png')
+  assert.equal((await restored.search({})).items.length, 52)
   await restored.resetDemoData()
 })
 
@@ -208,6 +260,30 @@ test('numeric moves shift intervening items and reject invalid or unauthorized p
   await owner.moveItem(items[4].id, 5)
   assert.deepEqual(await order(), [['A', 1], ['B', 2], ['C', 3], ['D', 4], ['E', 5]])
 })
+
+test('shelf settings and full item order are saved together or rejected together', async () => {
+  const repository = new MemoryMockRepository()
+  const owner = new MockShelfSpaceApi(repository)
+  await owner.login(DEMO_EMAIL, DEMO_PASSWORD)
+  const shelf = await owner.createShelf({ title: 'Ordered together', description: '' })
+  const first = await owner.createItem({ ...payload, shelfId: shelf.id })
+  const second = await owner.createItem({ ...payload, shelfId: shelf.id })
+  const order = async () => (await owner.getItems(shelf.id)).map(({ id }) => id)
+
+  await assert.rejects(owner.updateShelf(shelf.id, { description: 'Discard', itemOrder: [first.id, first.id] }), /exactly once/)
+  await assert.rejects(owner.updateShelf(shelf.id, { description: 'Discard', itemOrder: ['hobbit', first.id] }), /exactly once/)
+  await assert.rejects(owner.updateShelf(shelf.id, { title: '', itemOrder: [second.id, first.id] }), /shelf name/)
+  assert.equal((await owner.getShelf(shelf.id))?.description, '')
+  assert.deepEqual(await order(), [first.id, second.id])
+
+  const viewer = new MockShelfSpaceApi(repository)
+  await viewer.register('Shelf order viewer', 'shelf-order-viewer@example.test', 'order-test-password')
+  await assert.rejects(viewer.updateShelf(shelf.id, { itemOrder: [second.id, first.id] }), /own shelves/)
+  await owner.updateShelf(shelf.id, { description: 'Saved with order', itemOrder: [second.id, first.id] })
+
+  assert.equal((await viewer.getShelf(shelf.id))?.description, 'Saved with order')
+  assert.deepEqual((await viewer.getItems(shelf.id)).map(({ id, order }) => [id, order]), [[second.id, 0], [first.id, 1]])
+})
 test('wrong credentials leave the session unauthenticated; login and logout work', async () => {
   const api = new InMemoryMockApi()
   await assert.rejects(api.login(DEMO_EMAIL, 'wrong'), {
@@ -257,6 +333,35 @@ test('items can omit, add, and clear their description', async () => {
 
   await api.updateItem(item.id, { ...requiredFields, description: '  ' })
   assert.equal((await api.getItem(item.id))?.description, '')
+})
+test('item names accept 50 characters and reject longer names on create and rename', async () => {
+  const api = await signedIn()
+  const name = 'A'.repeat(50)
+  const invalid = { ...payload, name: `${name}A` }
+  const before = (await api.getItems('books')).length
+
+  await assert.rejects(api.createItem(invalid), /50 characters or fewer/)
+  assert.equal((await api.getItems('books')).length, before)
+  const item = await api.createItem({ ...payload, name: ` ${name} ` })
+  assert.equal(item.name, name)
+
+  await assert.rejects(api.updateItem(item.id, invalid), /50 characters or fewer/)
+  assert.equal((await api.getItem(item.id))?.name, name)
+  const updated = await api.updateItem(item.id, { ...payload, name: 'B'.repeat(50) })
+  assert.equal(updated.name, 'B'.repeat(50))
+})
+test('an existing long item name is preserved when its description changes', async () => {
+  const repository = new MemoryMockRepository()
+  const name = 'Previous title '.repeat(5).trim()
+  await repository.write(({ state }) => {
+    state.items.find(({ id }) => id === 'hobbit')!.name = name
+  })
+  const api = new MockShelfSpaceApi(repository)
+  await api.login(DEMO_EMAIL, DEMO_PASSWORD)
+
+  const updated = await api.updateItem('hobbit', { ...payload, name })
+  assert.equal(updated.name, name)
+  assert.equal(updated.description, payload.description)
 })
 test('registration starts with no shelves, validates credentials, and rejects duplicate email', async () => {
   const api = new InMemoryMockApi()
@@ -364,6 +469,7 @@ test('followers, following, and counts agree across accounts and repeated reques
 })
 test('only the item owner can delete it and the shelf order stays contiguous', async () => {
   const api = new InMemoryMockApi()
+  const remaining = (await api.getItems('books')).length - 1
   await assert.rejects(api.deleteItem('hobbit'), /Log in/)
   await api.register('Another Collector', 'other@example.test', 'password123')
   await api.toggleSaved('hobbit')
@@ -375,8 +481,9 @@ test('only the item owner can delete it and the shelf order stays contiguous', a
   await api.login(DEMO_EMAIL, DEMO_PASSWORD)
   await api.deleteItem('hobbit')
   assert.equal(await api.getItem('hobbit'), undefined)
-  assert.deepEqual((await api.getItems('books')).map((item) => item.order), [0])
-  assert.equal((await api.createItem(payload)).order, 1)
+  assert.deepEqual((await api.getItems('books')).map((item) => item.order),
+    Array.from({ length: remaining }, (_, order) => order))
+  assert.equal((await api.createItem(payload)).order, remaining)
   assert.deepEqual((await api.search({ keyword: 'Hobbit' })).items, [])
   await assert.rejects(api.getComments('hobbit'), /Item not found/)
   await assert.rejects(api.getSocialState('hobbit'), /Item not found/)
@@ -422,7 +529,14 @@ test('only the shelf owner can delete a shelf and its item activity', async () =
 test('demo data fills every search group and both profile connection lists', async () => {
   const api = await signedIn()
   const { items, shelves, users } = await api.search({})
-  assert.deepEqual([items.length, shelves.length, users.length], [25, 20, 18])
+  assert.deepEqual([items.length, shelves.length, users.length], [52, 20, 18])
+  assert.deepEqual(
+    shelves.filter(({ ownerId }) => ownerId === 'olena')
+      .map(({ id }) => [id, items.filter(({ shelfId }) => shelfId === id).length]),
+    [['books', 11], ['vinyl', 10], ['miniatures', 9]],
+  )
+  assert.equal(items.filter(({ ownerId }) => ownerId === 'olena').length, 30)
+  assert.equal((await api.getSaved()).length, 8)
 
   const owners = new Set(users.map(({ id }) => id))
   const shelfOwners = new Map(shelves.map(({ id, ownerId }) => [id, ownerId]))
@@ -618,11 +732,16 @@ test('stored legacy categories migrate in place and preserve user details and cu
 })
 test('item order can move both ways, respects boundaries, and stays valid when moving shelves', async () => {
   const api = await signedIn()
+  const books = await api.getItems('books')
+  const records = await api.getItems('vinyl')
   const item = await api.createItem(payload)
   assert.deepEqual(
     (await api.getItems('books')).map((i) => i.id),
-    ['hobbit', 'forest', item.id],
+    [...books.map(({ id }) => id), item.id],
   )
+  await api.moveItem(item.id, 'down')
+  assert.equal((await api.getItems('books')).at(-1)?.id, item.id)
+  await api.moveItem(item.id, 3)
   await api.moveItem(item.id, 'up')
   await api.moveItem(item.id, 'up')
   await api.moveItem(item.id, 'up')
@@ -638,11 +757,11 @@ test('item order can move both ways, respects boundaries, and stays valid when m
   assert.equal((await api.getItem(item.id))?.shelfId, 'vinyl')
   assert.deepEqual(
     (await api.getItems('books')).map((i) => i.order),
-    [0, 1],
+    books.map(({ order }) => order),
   )
   assert.deepEqual(
     (await api.getItems('vinyl')).map((i) => i.order),
-    [0, 1],
+    [...records.map(({ order }) => order), records.length],
   )
 })
 test('images require one valid source; avatars can be empty or use upload or URL', () => {

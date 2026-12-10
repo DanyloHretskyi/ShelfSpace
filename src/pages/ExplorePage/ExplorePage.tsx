@@ -13,6 +13,7 @@ import {
   Input,
   CollectorCard,
   ConfirmationDialog,
+  Icon,
   Text,
   ResultGroup,
   SortSelect,
@@ -60,6 +61,13 @@ export function ExplorePage() {
   function submit(e: FormEvent) {
     e.preventDefault()
     setParams({ keyword, category, tag })
+  }
+  function resetSearch() {
+    setKeyword('')
+    setCategory('')
+    setTag('')
+    setSortOrder(itemOrders[0])
+    if (params.size) setParams({})
   }
   async function toggleBookmark(item: Item) {
     const bookmark = bookmarks[item.id]
@@ -116,7 +124,18 @@ export function ExplorePage() {
           onChange={(e) => setTag(e.target.value)}
         />
         <SortSelect subject="search results" orders={itemOrders} value={sortOrder} onChange={setSortOrder} />
-        <Button type="submit">Search</Button>
+        <div className="search-filter-actions">
+          <Button type="submit">Search</Button>
+          <Button
+            variant="secondary"
+            className="search-reset"
+            aria-label="Reset search"
+            title="Reset search"
+            onClick={resetSearch}
+          >
+            <Icon name="reset" />
+          </Button>
+        </div>
       </form>
       <section className="section">
         <LoadBoundary state={state}>
@@ -128,12 +147,7 @@ export function ExplorePage() {
                 action={
                   <Button
                     variant="secondary"
-                    onClick={() => {
-                      setKeyword('')
-                      setCategory('')
-                      setTag('')
-                      setParams({})
-                    }}
+                    onClick={resetSearch}
                   >
                     Reset filters
                   </Button>
@@ -148,6 +162,7 @@ export function ExplorePage() {
                 >
                   {(visibleItems) => (
                     <ItemsGrid
+                      className="search-item-grid"
                       items={visibleItems}
                       users={owners}
                       detailsForItem={(item) => ({
@@ -168,7 +183,7 @@ export function ExplorePage() {
                   emptyMessage="No shelves match this search."
                 >
                   {(visibleShelves) => (
-                    <ShelvesGrid shelves={visibleShelves} items={allItems} />
+                    <ShelvesGrid shelves={visibleShelves} items={allItems} searchResults />
                   )}
                 </SearchResultGroup>
                 <SearchResultGroup

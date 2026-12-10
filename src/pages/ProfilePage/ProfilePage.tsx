@@ -4,10 +4,9 @@ import { useApi, useSession } from '../../app/providers/contexts'
 import { useFollowCollector } from '../../app/useFollowCollector'
 import { useLoad } from '../../app/useLoad'
 import { useProfileView } from '../../app/useProfileView'
-import type { Item, Shelf } from '../../domain/types'
+import type { Item } from '../../domain/types'
 import { ButtonLink, ConfirmationDialog, ProfileHeader, Text } from '../../ui'
 import { DeleteItemDialog } from '../DeleteItemDialog'
-import { DeleteShelfDialog } from '../DeleteShelfDialog'
 import { ProfileCollection } from '../ProfileCollection'
 import { ProfileSocialStats } from '../ProfileSocialStats'
 import { LoadBoundary } from '../shared'
@@ -18,9 +17,7 @@ export function ProfilePage() {
   const profile = user!
   const navigate = useNavigate()
   const [deleteTarget, setDeleteTarget] = useState<Item>()
-  const [deleteShelfTarget, setDeleteShelfTarget] = useState<Shelf>()
   const itemsTabButton = useRef<HTMLButtonElement>(null)
-  const shelvesTabButton = useRef<HTMLButtonElement>(null)
   const { contentView, setView, connectionView, toggleConnections } = useProfileView(true)
 
   const state = useLoad(`profile-${profile.id}`, async () => {
@@ -84,8 +81,7 @@ export function ProfilePage() {
             saved={data.saved}
             view={contentView}
             onViewChange={setView}
-            tabRefs={{ items: itemsTabButton, shelves: shelvesTabButton }}
-            onDeleteShelf={setDeleteShelfTarget}
+            itemsTabRef={itemsTabButton}
             actionsForItem={(item) => ({
               editTo: `/items/${item.id}/edit?from=profile`,
               onDelete: () => setDeleteTarget(item),
@@ -104,18 +100,6 @@ export function ProfilePage() {
             }
           />
           {unfollowConfirmation && <ConfirmationDialog {...unfollowConfirmation} />}
-          {contentView === 'shelves' && deleteShelfTarget?.ownerId === profile.id && (
-            <DeleteShelfDialog
-              shelf={deleteShelfTarget}
-              itemCount={data.items.filter((item) => item.shelfId === deleteShelfTarget.id).length}
-              onCancel={() => setDeleteShelfTarget(undefined)}
-              onDeleted={() => {
-                setDeleteShelfTarget(undefined)
-                state.reload()
-                shelvesTabButton.current?.focus()
-              }}
-            />
-          )}
           {contentView === 'items' &&
             deleteTarget &&
             deleteTarget.ownerId === user?.id && (

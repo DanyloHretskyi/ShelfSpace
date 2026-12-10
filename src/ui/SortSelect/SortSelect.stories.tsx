@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { expect, fn, userEvent, within } from '@storybook/test'
+import { CategorySelect } from '../CategorySelect/CategorySelect'
 import { SortSelect } from './SortSelect'
 
 const meta = {
@@ -41,4 +42,14 @@ export const Shelves: Story = {
 
 export const Collectors: Story = {
   args: { subject: 'collectors', orders: ['name-asc', 'name-desc', 'most-followers'], value: 'name-asc' },
+}
+
+export const SearchFilterTypography: Story = {
+  args: { subject: 'search results' },
+  render: (args) => (
+    <div className="panel filters" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+      <CategorySelect label="Category" value="" onChange={fn()} />
+      <SortSelect {...args} />
+    </div>
+  ),
 }

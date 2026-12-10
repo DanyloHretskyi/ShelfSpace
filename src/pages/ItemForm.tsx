@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { getItemNameLengthError, ITEM_NAME_MAX_LENGTH } from '../domain/items'
 import type { Item, Shelf } from '../domain/types'
 import type { CreateItemInput } from '../services/types'
 import { useApi, useToast } from '../app/providers/contexts'
@@ -73,6 +74,8 @@ export function ItemForm({
     const next: Record<string, string> = {}
     for (const key of ['name', 'shelfId', 'category'] as const)
       if (!form[key].trim()) next[key] = 'This field is required.'
+    const nameError = getItemNameLengthError(form.name, item?.name)
+    if (nameError) next.name = nameError
     const imageError = imageStatus.error || validateImage(form.imageUrl)
     if (imageError) next.imageUrl = imageError
     setErrors(next)
@@ -145,7 +148,8 @@ export function ItemForm({
             value={form.name}
             onChange={(e) => change('name', e.target.value)}
             error={errors.name}
-            maxLength={120}
+            maxLength={ITEM_NAME_MAX_LENGTH}
+            hint={`Up to ${ITEM_NAME_MAX_LENGTH} characters.`}
           />
           <div className="stack-small">
             <Select
