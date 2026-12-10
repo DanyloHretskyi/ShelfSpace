@@ -85,9 +85,7 @@ export function LoginPage() {
           </Text>
         </div>
         <div className="stack-small">
-          <div className="shelf-mark" aria-hidden="true">
-            ▥
-          </div>
+          <img className="shelf-mark" src="/images/shelfspace-mark.webp" alt="" width={96} height={96} />
           <Text variant="caption" muted>
             Your own space for special things.
           </Text>

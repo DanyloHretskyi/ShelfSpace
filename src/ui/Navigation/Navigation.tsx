@@ -60,9 +60,7 @@ export function Navigation({
           className="brand"
           onClick={() => setOpenLocation(undefined)}
         >
-          <span className="brand-symbol" aria-hidden="true">
-            ▥
-          </span>
+          <img className="brand-symbol" src="/images/shelfspace-mark.webp" alt="" width={30} height={30} />
           ShelfSpace
         </Link>
         {authenticated && (

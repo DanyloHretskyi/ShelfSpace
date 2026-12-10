@@ -202,8 +202,7 @@ textarea.control {
   letter-spacing: -0.04em;
 }
 .brand-symbol {
-  color: var(--color-primary);
-  font-size: 30px;
+  flex-shrink: 0;
 }
 .brand:hover {
   text-decoration: none;

@@ -242,9 +242,9 @@ p {
   margin-block-start: auto;
 }
 .shelf-mark {
-  font-size: clamp(84px, 8vw, 96px);
-  line-height: 1;
-  color: var(--color-primary);
+  display: block;
+  inline-size: clamp(84px, 8vw, 96px);
+  block-size: auto;
 }
 .profile-header {
   display: grid;

@@ -12,9 +12,10 @@ export default meta
 type Story = StoryObj<typeof meta>
 export const LoggedIn: Story = {
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByRole('link', { name: 'ShelfSpace' }),
-    ).toHaveAttribute('href', '/explore')
+    const brand = within(canvasElement).getByRole('link', { name: 'ShelfSpace' })
+    await expect(brand).toHaveAttribute('href', '/explore')
+    await expect(brand.querySelector('img')).toHaveAttribute('src', '/images/shelfspace-mark.webp')
+    await expect(brand.querySelector('img')).toHaveAttribute('alt', '')
   },
 }
 export const LoggedOut: Story = { args: { authenticated: false } }
