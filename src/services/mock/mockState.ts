@@ -2,8 +2,9 @@ import type { Comment, Item, Shelf, User } from '../../domain/types'
 import { resolveCategory } from '../../domain/categories'
 import { seedFollows, seedItems, seedShelves, seedUsers } from './data'
 import { seedAdditionalFollows, seedComments, seedReactions } from './demoActivity'
+import { viktorDemoCollections } from './viktorCollection'
 
-const DEMO_ACTIVITY_VERSION = 2
+const DEMO_ACTIVITY_VERSION = 4
 
 export type StoredImage = string | { id: string; blob: Blob }
 export type StoredUser = Omit<User, 'avatarUrl' | 'followerCount'> & { avatarUrl: StoredImage }
@@ -65,6 +66,40 @@ function addDemoFollows(state: MockState, userIds: ReadonlySet<string>) {
   }
 }
 
+function arrangeViktorCollection(state: MockState, version: number) {
+  const destinations = state.shelves.filter(({ id, ownerId }) =>
+    ownerId === 'olena' && ['books', 'vinyl', 'miniatures'].includes(id),
+  )
+  if (!destinations.length) return
+
+  for (const { destinationId, legacyShelf, items } of viktorDemoCollections) {
+    const destination = destinations.find(({ id }) => id === destinationId) ?? destinations[0]
+    let order = state.items.filter(({ shelfId }) => shelfId === destination.id).length
+    if (version < 3) {
+      const existingIds = new Set(state.items.map(({ id }) => id))
+      for (const item of items) {
+        if (!existingIds.has(item.id)) {
+          state.items.push({ ...structuredClone(item), shelfId: destination.id, order: order++ })
+        }
+      }
+      continue
+    }
+
+    const shelf = state.shelves.find(({ id }) => id === legacyShelf.id)
+    if (!shelf || shelf.ownerId !== legacyShelf.ownerId || shelf.title !== legacyShelf.title ||
+        shelf.description !== legacyShelf.description || shelf.coverUrl !== legacyShelf.coverUrl || shelf.customCover) continue
+
+    const legacyItems = state.items.filter(({ shelfId }) => shelfId === shelf.id)
+    if (legacyItems.some(({ id }) => !items.some((item) => item.id === id))) continue
+
+    for (const item of legacyItems.sort((a, b) => a.order - b.order)) {
+      item.shelfId = destination.id
+      item.order = order++
+    }
+    state.shelves = state.shelves.filter(({ id }) => id !== shelf.id)
+  }
+}
+
 export function applyDemoActivity(state: MockState): boolean {
   const version = state.demoActivityVersion ?? 0
   if (version >= DEMO_ACTIVITY_VERSION) return false
@@ -72,6 +107,7 @@ export function applyDemoActivity(state: MockState): boolean {
   const userIds = new Set(state.users.map(({ id }) => id))
   if (version < 1) addDemoItemActivity(state, userIds)
   if (version < 2) addDemoFollows(state, userIds)
+  if (userIds.has('olena')) arrangeViktorCollection(state, version)
   state.demoActivityVersion = DEMO_ACTIVITY_VERSION
   return true
 }
@@ -82,7 +118,10 @@ export function createSeedRecords(): MockRecords {
     shelves: structuredClone(seedShelves),
     items: structuredClone(seedItems),
     comments: [],
-    saved: new Map([['olena', new Set(['coltrane', 'camera'])]]),
+    saved: new Map([['olena', new Set([
+      'coltrane', 'camera', 'andrii-find-1', 'iryna-find-1',
+      'kateryna-find-1', 'taras-find-1', 'marta-find-1', 'alina-find-1',
+    ])]]),
     follows: new Map(seedFollows.map(([id, following]) => [id, new Set(following)])),
     reactions: new Map(),
   }

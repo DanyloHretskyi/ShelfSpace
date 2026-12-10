@@ -34,6 +34,14 @@ export const Disabled: Story = {
 export const Loading: Story = {
   args: { disabled: true, children: 'Saving…', 'aria-busy': true },
 }
+export const SaveChanges: Story = {
+  render: () => (
+    <div className="form-actions">
+      <Button type="submit">Save changes</Button>
+      <Button variant="secondary">Cancel</Button>
+    </div>
+  ),
+}
 export const Link: Story = {
   render: () => <ButtonLink to="/profile">View profile</ButtonLink>,
 }

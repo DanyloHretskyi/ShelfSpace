@@ -26,9 +26,8 @@ export function ProfileCollection({
   view,
   onViewChange,
   action,
-  tabRefs,
+  itemsTabRef,
   actionsForItem,
-  onDeleteShelf,
 }: {
   profile: User
   viewerId: string
@@ -38,9 +37,8 @@ export function ProfileCollection({
   view: ProfileView
   onViewChange: (view: ProfileView) => void
   action?: ReactNode
-  tabRefs?: Partial<Record<ProfileView, Ref<HTMLButtonElement>>>
+  itemsTabRef?: Ref<HTMLButtonElement>
   actionsForItem?: (item: Item) => ItemCardActions | undefined
-  onDeleteShelf?: (shelf: Shelf) => void
 }) {
   const [sortOrders, setSortOrders] = useState<Record<ProfileView, SortOrder>>({
     shelves: shelfOrders[0],
@@ -72,7 +70,7 @@ export function ProfileCollection({
         {views.map(({ id, label, count }) => (
           <Button
             key={id}
-            ref={tabRefs?.[id]}
+            ref={id === 'items' ? itemsTabRef : undefined}
             variant="ghost"
             aria-pressed={view === id}
             onClick={() => onViewChange(id)}
@@ -98,7 +96,6 @@ export function ProfileCollection({
             <ShelvesGrid
               shelves={sortShelves(shelves, items, sortOrders.shelves)}
               items={items}
-              onDeleteShelf={isOwnProfile ? onDeleteShelf : undefined}
             />
           ) : isOwnProfile ? (
             <EmptyState

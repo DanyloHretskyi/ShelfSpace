@@ -33,6 +33,8 @@ export function ShelfPage() {
   const showToast = useToast()
   const [busy, setBusy] = useState(false)
   const [editingShelfId, setEditingShelfId] = useState<string | null>(null)
+  const [draftOrder, setDraftOrder] = useState<string[]>()
+  const [positionDraft, setPositionDraft] = useState<{ itemId: string; position: number }>()
   const [deleteShelfId, setDeleteShelfId] = useState<string>()
   const [deleteTarget, setDeleteTarget] = useState<Item>()
   const settingsId = useId()
@@ -47,30 +49,22 @@ export function ShelfPage() {
     ])
     return { shelf, items, owner, counts }
   })
-  async function move(itemId: string, move: ItemMove) {
-    if (!editing || busy) return
-    setBusy(true)
-    try {
-      await api.moveItem(itemId, move)
-      showToast(
-        typeof move === 'number' ? `Item moved to position ${move}.` : `Item moved ${move === 'up' ? 'left' : 'right'}.`,
-        'success',
-      )
-      state.reload()
-    } catch (e) {
-      showToast(
-        e instanceof Error ? e.message : 'Could not reorder this item.',
-        'error',
-      )
-    } finally {
-      setBusy(false)
-    }
-  }
   async function saveShelf(input: UpdateShelfInput) {
     setBusy(true)
     try {
       const shelf = await api.updateShelf(shelfId, input)
-      state.reload()
+      const { itemOrder } = input
+      state.updateData((data) => ({
+        ...data,
+        shelf,
+        items: itemOrder
+          ? inOrder(data.items, itemOrder).map((item, order) => ({ ...item, order }))
+          : data.items,
+      }))
+      if (itemOrder) {
+        setDraftOrder(undefined)
+        setPositionDraft(undefined)
+      }
       showToast('Shelf updated.', 'success')
       return shelf
     } finally {
@@ -79,14 +73,23 @@ export function ShelfPage() {
   }
   function finishEditing() {
     setEditingShelfId(null)
+    setDraftOrder(undefined)
+    setPositionDraft(undefined)
     editShelfButton.current?.focus()
   }
   return (
     <LoadBoundary state={state}>
-      {({ shelf, items, owner, counts }) =>
-        !shelf ? (
-          <NotFound title="Shelf not found" />
-        ) : (
+      {({ shelf, items, owner, counts }) => {
+        if (!shelf) return <NotFound title="Shelf not found" />
+
+        const visibleItems = inOrder(items, editing ? draftOrder : undefined)
+        const visibleOrder = visibleItems.map(({ id }) => id)
+        const nextOrder = editing && positionDraft
+          ? moveInOrder(visibleOrder, positionDraft.itemId, positionDraft.position)
+          : visibleOrder
+        const itemOrder = nextOrder.some((id, index) => id !== items[index].id) ? nextOrder : undefined
+
+        return (
           <div className="stack">
             <Breadcrumbs
               ancestors={[
@@ -119,6 +122,8 @@ export function ShelfPage() {
                         onClick={editing ? undefined : (event) => {
                           // This button becomes a submit button before the click's default action.
                           event.preventDefault()
+                          setDraftOrder(undefined)
+                          setPositionDraft(undefined)
                           setEditingShelfId(shelfId)
                         }}
                       >
@@ -157,19 +162,20 @@ export function ShelfPage() {
                   id={settingsId}
                   shelf={shelf}
                   busy={busy}
+                  itemOrder={itemOrder}
                   onSave={saveShelf}
                   onExit={finishEditing}
                 />
                 {items.length > 0 && (
                   <Text variant="caption" muted>
-                    Use the arrows or enter a position. Item order saves as you make changes.
+                    Use the arrows or enter a position, then select Save changes.
                   </Text>
                 )}
               </>
             )}
             {items.length ? (
               <div className="grid visual-grid item-grid">
-                {items.map((item, index) => {
+                {visibleItems.map((item, index) => {
                   const ownsItem =
                     shelf.ownerId === user?.id && item.ownerId === user?.id
 
@@ -196,7 +202,8 @@ export function ShelfPage() {
                           position={index + 1}
                           total={items.length}
                           busy={busy}
-                          onMove={(direction) => void move(item.id, direction)}
+                          onMove={(direction) => setDraftOrder(moveInOrder(visibleOrder, item.id, direction))}
+                          onPositionDraft={(position) => setPositionDraft(position === null ? undefined : { itemId: item.id, position })}
                         />
                       )}
                     </div>
@@ -242,19 +249,38 @@ export function ShelfPage() {
               )}
           </div>
         )
-      }
+      }}
     </LoadBoundary>
   )
+}
+
+function inOrder(items: Item[], order?: string[]) {
+  if (!order) return items
+  const positions = new Map(order.map((id, index) => [id, index]))
+  return [...items].sort((a, b) =>
+    (positions.get(a.id) ?? order.length) - (positions.get(b.id) ?? order.length),
+  )
+}
+
+function moveInOrder(order: string[], itemId: string, move: ItemMove) {
+  const current = order.indexOf(itemId)
+  const next = typeof move === 'number' ? move - 1 : current + (move === 'up' ? -1 : 1)
+  if (current < 0 || next < 0 || next >= order.length || current === next) return order
+  const updated = [...order]
+  updated.splice(current, 1)
+  updated.splice(next, 0, itemId)
+  return updated
 }
 
 function shelfSettings(shelf: Shelf) {
   return { title: shelf.title, description: shelf.description, coverUrl: shelf.customCoverUrl ?? '' }
 }
 
-function ShelfSettingsForm({ id, shelf, busy, onSave, onExit }: {
+function ShelfSettingsForm({ id, shelf, busy, itemOrder, onSave, onExit }: {
   id: string
   shelf: Shelf
   busy: boolean
+  itemOrder?: string[]
   onSave: (input: UpdateShelfInput) => Promise<Shelf>
   onExit: () => void
 }) {
@@ -262,7 +288,8 @@ function ShelfSettingsForm({ id, shelf, busy, onSave, onExit }: {
   const [draft, setDraft] = useState(saved)
   const [status, setStatus] = useState<ImageStatus>({ busy: false, error: '' })
   const [error, setError] = useState('')
-  const changed = draft.title !== saved.title || draft.description !== saved.description || draft.coverUrl !== saved.coverUrl
+  const settingsChanged = draft.title !== saved.title || draft.description !== saved.description || draft.coverUrl !== saved.coverUrl
+  const changed = settingsChanged || itemOrder !== undefined
 
   function change(field: keyof typeof draft, value: string) {
     setDraft((previous) => ({ ...previous, [field]: value }))
@@ -284,7 +311,12 @@ function ShelfSettingsForm({ id, shelf, busy, onSave, onExit }: {
     setError(validation)
     if (validation) return
     try {
-      const updated = shelfSettings(await onSave(draft))
+      const updated = shelfSettings(await onSave({
+        title: draft.title !== saved.title ? draft.title : undefined,
+        description: draft.description !== saved.description ? draft.description : undefined,
+        coverUrl: draft.coverUrl !== saved.coverUrl ? draft.coverUrl : undefined,
+        itemOrder,
+      }))
       setSaved(updated)
       setDraft(updated)
       if (done) onExit()
@@ -312,11 +344,11 @@ function ShelfSettingsForm({ id, shelf, busy, onSave, onExit }: {
         />
       </div>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
-      <div className="row">
-        <Button type="submit" variant="secondary" disabled={busy || status.busy || !changed}>
-          Save shelf changes
+      <div className="form-actions">
+        <Button type="submit" disabled={busy || status.busy || !changed}>
+          Save changes
         </Button>
-        <Button variant="ghost" onClick={onExit} disabled={busy}>Cancel</Button>
+        <Button variant="secondary" onClick={onExit} disabled={busy}>Cancel</Button>
       </div>
     </form>
   )

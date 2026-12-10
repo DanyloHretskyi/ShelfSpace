@@ -29,6 +29,15 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 export const Saved: Story = { args: { saved: true } }
 export const VisualGrid: Story = { args: { visual: true } }
+export const BrightImage: Story = {
+  args: {
+    visual: true,
+    item: {
+      ...storyItem,
+      imageUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC',
+    },
+  },
+}
 export const SavedVisualGrid: Story = {
   args: { visual: true, saved: true, counts: { commentCount: 2, reactionCount: 5 } },
 }

@@ -7,12 +7,14 @@ export function ItemOrderControls({
   total,
   busy,
   onMove,
+  onPositionDraft,
 }: {
   name: string
   position: number
   total: number
   busy?: boolean
   onMove: (move: 'up' | 'down' | number) => void
+  onPositionDraft?: (position: number | null) => void
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const dirty = useRef(false)
@@ -20,13 +22,16 @@ export function ItemOrderControls({
   function clearDraft() {
     dirty.current = false
     setDraft(null)
+    onPositionDraft?.(null)
   }
+
+  const isChangedPosition = (next: number) =>
+    Number.isInteger(next) && next >= 1 && next <= total && next !== position
 
   function commit(next: number) {
     if (!dirty.current) return
     clearDraft()
-    if (!busy && Number.isInteger(next) && next >= 1 && next <= total && next !== position)
-      onMove(next)
+    if (!busy && isChangedPosition(next)) onMove(next)
   }
 
   return (
@@ -58,6 +63,8 @@ export function ItemOrderControls({
         onChange={(event) => {
           dirty.current = true
           setDraft(event.target.value)
+          const next = event.currentTarget.valueAsNumber
+          onPositionDraft?.(isChangedPosition(next) ? next : null)
         }}
         onBlur={(event) => commit(event.currentTarget.valueAsNumber)}
         onKeyDown={(event) => {

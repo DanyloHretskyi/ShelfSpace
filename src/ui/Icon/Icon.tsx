@@ -3,6 +3,7 @@ const icons = {
   more: <path d="M5 12h.2m6.8 0h.2m6.8 0h.2" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   sort: <path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4" />,
+  reset: <path d="M4 11a8 8 0 1 1 2.3 6.7M4 5v6h6" />,
   bookmark: <path d="M6 3h12v18l-6-4-6 4V3Z" />,
   comment: <path d="M20 16a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2Z" />,
   heart: <path d="M20.8 8.6c0 3.4-3.1 6.1-8.8 10.4-5.7-4.3-8.8-7-8.8-10.4a4.5 4.5 0 0 1 8.8-1 4.5 4.5 0 0 1 8.8 1Z" />,

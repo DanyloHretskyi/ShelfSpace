@@ -339,6 +339,17 @@ p {
 .search-results-more {
   align-self: center;
 }
+.search-item-grid .card-body > .text-h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-shelf-grid .shelf-card-caption {
+  grid-template-columns: minmax(0, 1fr);
+}
+.search-shelf-grid .shelf-card-count {
+  display: none;
+}
 .profile-collection-tabs {
   display: grid;
   grid-auto-flow: column;
@@ -422,6 +433,18 @@ p {
 }
 .filters .sort-select .control {
   inline-size: 100%;
+}
+.search-filter-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.search-filter-actions > button[type='submit'] {
+  flex: 1;
+}
+.search-reset.button {
+  flex: none;
+  inline-size: 44px;
+  padding-inline: 0;
 }
 .item-detail {
   display: grid;
@@ -592,6 +615,12 @@ p {
   }
   .filters > .field:first-child {
     grid-column: 1 / -1;
+  }
+  .search-filter-actions {
+    gap: var(--space-1);
+  }
+  .search-filter-actions > button[type='submit'] {
+    padding-inline: var(--space-2);
   }
   .auth-layout {
     margin-inline: var(--space-2);

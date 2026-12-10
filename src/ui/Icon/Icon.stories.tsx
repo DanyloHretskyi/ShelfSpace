@@ -30,3 +30,4 @@ export const Menu: Story = { args: { name: 'menu' } }
 export const More: Story = { args: { name: 'more' } }
 export const Close: Story = { args: { name: 'close' } }
 export const Sort: Story = { args: { name: 'sort' } }
+export const Reset: Story = { args: { name: 'reset' } }

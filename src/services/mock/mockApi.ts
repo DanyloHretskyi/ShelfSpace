@@ -1,5 +1,6 @@
 import type { Comment, Item, Session, Shelf, User } from '../../domain/types'
 import { CATEGORIES } from '../../domain/categories'
+import { getItemNameLengthError } from '../../domain/items'
 import type {
   CreateItemInput,
   ItemCounts,
@@ -200,6 +201,15 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
   async updateShelf(shelfId: string, input: UpdateShelfInput) {
     const shelf = await this.write((state) => {
       const shelf = this.ownShelf(state, shelfId)
+      if (input.itemOrder) {
+        const items = state.items.filter((item) => item.shelfId === shelfId)
+        const positions = new Map(input.itemOrder.map((id, index) => [id, index]))
+        if (positions.size !== input.itemOrder.length || positions.size !== items.length ||
+            items.some((item) => !positions.has(item.id) || item.ownerId !== shelf.ownerId)) {
+          throw new Error('The order must include each item on this shelf exactly once. Refresh the shelf if its items changed.')
+        }
+        for (const item of items) item.order = positions.get(item.id)!
+      }
       if (input.title !== undefined)
         shelf.title = this.shelfTitle(state, shelf.ownerId, input.title, shelf.id)
       if (input.description !== undefined) shelf.description = input.description.trim()
@@ -265,7 +275,7 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
     })
     return this.viewItem(item)
   }
-  private validateItem(state: MockState, input: CreateItemInput) {
+  private validateItem(state: MockState, input: CreateItemInput, previousName?: string) {
     this.ownShelf(state, input.shelfId)
     if (
       ![input.imageUrl, input.name, input.category].every(
@@ -273,6 +283,8 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
       )
     )
       throw new Error('Complete the required item fields.')
+    const nameError = getItemNameLengthError(input.name, previousName)
+    if (nameError) throw new Error(nameError)
     if (!CATEGORIES.includes(input.category))
       throw new Error('Select a category from the list.')
   }
@@ -281,7 +293,7 @@ export class MockShelfSpaceApi implements ShelfSpaceApi {
       const item = this.item(state, itemId)
       if (item.ownerId !== this.me(state))
         throw new Error('You can only edit your own items.')
-      this.validateItem(state, input)
+      this.validateItem(state, input, item.name)
       const previousShelf = item.shelfId
       const order =
         previousShelf === input.shelfId
