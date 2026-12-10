@@ -169,7 +169,7 @@ test('binary uploads, edits, and deletion survive service recreation independent
 
   await first.resetDemoData()
   assert.equal(await first.getShelf(shelf.id), undefined)
-  assert.equal((await first.getUser('olena'))?.avatarUrl, '')
+  assert.equal((await first.getUser('olena'))?.avatarUrl, '/images/viktor-avatar.png')
   assert.equal((await restored.search({})).items.length, 52)
   await restored.resetDemoData()
 })

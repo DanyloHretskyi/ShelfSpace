@@ -13,7 +13,7 @@ export const seedUsers: Omit<User, 'followerCount'>[] = [
     id: 'olena',
     name: 'Viktor Shchur',
     email: demoCredentials.email,
-    avatarUrl: '',
+    avatarUrl: '/images/viktor-avatar.png',
     bio: 'Collecting things with a story: old editions, warm vinyl sounds, and small worlds on my shelves.',
     interests: ['Books & Comics', 'Vinyl', 'Vintage'],
   },
